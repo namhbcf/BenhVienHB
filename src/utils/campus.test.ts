@@ -26,6 +26,14 @@ import {
   buildCombinedEntranceRoute,
   findInternalRoadPath,
 } from './campusRouting';
+import {
+  GUIDED_3D_TOUR_STOPS,
+  HOSPITAL_HISTORY_MILESTONES,
+  HOSPITAL_YOUTUBE_VIDEOS,
+  PATIENT_CHECKUP_STEPS,
+  getVideoById,
+  getVideosForBlock,
+} from '../data/youtubeVideos';
 
 test('all 33 blocks exist with unique IDs and B8 is shifted left behind B3', () => {
   assert.equal(HOSPITAL_BLOCKS.length, 33);
@@ -146,4 +154,34 @@ test('department search finds clinical blocks across Vietnamese floor specialtie
 
   const ent = searchHospitalBlocks('răng');
   assert.ok(ent.some((b) => b.id === 'B6'));
+});
+
+test('official YouTube video library, guided tour stops, and checkup flow map cleanly to 3D blocks', () => {
+  assert.ok(HOSPITAL_YOUTUBE_VIDEOS.length >= 20);
+  const seen = new Set<string>();
+  for (const v of HOSPITAL_YOUTUBE_VIDEOS) {
+    assert.match(v.id, /^[a-zA-Z0-9_-]{11}$/, `Invalid YouTube ID: ${v.id}`);
+    assert.ok(!seen.has(v.id), `Duplicate YouTube ID: ${v.id}`);
+    seen.add(v.id);
+    if (v.blockId) {
+      assert.ok(getBlockById(v.blockId), `Video ${v.id} references unknown block ${v.blockId}`);
+    }
+  }
+  assert.ok(getVideosForBlock('B3').length >= 3);
+  assert.ok(getVideosForBlock('B8').length >= 2);
+  assert.ok(getVideosForBlock('A2').length >= 3);
+
+  assert.equal(GUIDED_3D_TOUR_STOPS.length, 6);
+  for (const stop of GUIDED_3D_TOUR_STOPS) {
+    assert.ok(getVideoById(stop.videoId), `Tour stop ${stop.id} references missing video ${stop.videoId}`);
+    if (stop.blockId) {
+      assert.ok(getBlockById(stop.blockId), `Tour stop ${stop.id} references unknown block ${stop.blockId}`);
+    }
+  }
+
+  assert.ok(HOSPITAL_HISTORY_MILESTONES.length >= 5);
+  assert.equal(PATIENT_CHECKUP_STEPS.length, 4);
+  for (const s of PATIENT_CHECKUP_STEPS) {
+    assert.ok(getBlockById(s.blockId), `Checkup step ${s.step} references unknown block ${s.blockId}`);
+  }
 });

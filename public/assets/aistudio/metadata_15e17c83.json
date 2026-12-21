@@ -1,6 +1,0 @@
-{
-  "name": "Bệnh viện Đa khoa Tỉnh Hòa Bình 3D",
-  "description": "Mô hình kiến trúc 3D tương tác toàn khuôn viên Bệnh viện Đa khoa Tỉnh Hòa Bình với hệ thống đường nội bộ rộng rãi và tra cứu khoa phòng từng tầng.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
