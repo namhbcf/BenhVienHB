@@ -1,11 +1,10 @@
-import { ChevronLeft, ChevronRight, Volume2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { GUIDED_3D_TOUR_STOPS } from '../data/youtubeVideos';
 
 interface GuidedTourBarProps {
   active: boolean;
   stepIndex: number;
   onStepChange: (nextIndex: number) => void;
-  onOpenAiVoice: (blockId?: string | null) => void;
   onClose: () => void;
 }
 
@@ -13,7 +12,6 @@ export function GuidedTourBar({
   active,
   stepIndex,
   onStepChange,
-  onOpenAiVoice,
   onClose,
 }: GuidedTourBarProps) {
   if (!active) return null;
@@ -116,20 +114,7 @@ export function GuidedTourBar({
           ))}
         </div>
 
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onOpenAiVoice(stop.blockId)}
-            className="hb-btn hb-btn-soft h-11 shrink-0 gap-1.5 px-3 py-2 text-[12px] font-semibold whitespace-nowrap"
-          >
-            <Volume2
-              className="h-3.5 w-3.5 shrink-0"
-              aria-hidden="true"
-              style={{ color: 'var(--hb-gold)' }}
-            />
-            Thuyết minh AI
-          </button>
-
+        <div className="mt-1 flex items-center justify-end gap-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"

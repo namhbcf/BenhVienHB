@@ -17,7 +17,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   Sun,
   Sunset,
   Trees,
@@ -65,7 +64,6 @@ import {
   DigitalHealthModal,
   type DigitalHealthTab,
 } from './components/DigitalHealthModal';
-import { AIStudioModal, type AIStudioTab } from './components/AIStudioModal';
 import { EmergencyCard } from './components/EmergencyCard';
 import { PatientJourneyPanel } from './components/PatientJourneyPanel';
 import { WebGLEnableModal } from './components/WebGLEnableModal';
@@ -113,8 +111,6 @@ export default function App() {
   const [digitalHealthOpen, setDigitalHealthOpen] = useState(false);
   const [digitalHealthTab, setDigitalHealthTab] = useState<DigitalHealthTab>('booking');
   const [digitalHealthBlockId, setDigitalHealthBlockId] = useState<string | null>(null);
-  const [aiStudioOpen, setAiStudioOpen] = useState(false);
-  const [aiStudioTab, setAiStudioTab] = useState<AIStudioTab>('cinema');
   const [patientJourneyOpen, setPatientJourneyOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -157,7 +153,6 @@ export default function App() {
     searchOpen ||
     infoOpen ||
     digitalHealthOpen ||
-    aiStudioOpen ||
     patientJourneyOpen ||
     emergencyOpen ||
     mobileMenuOpen ||
@@ -411,12 +406,6 @@ export default function App() {
     setDigitalHealthOpen(true);
   };
 
-  const handleOpenAiStudio = (tab: AIStudioTab = 'cinema', blockId?: string | null) => {
-    if (blockId) setSelectedBlockId(blockId);
-    setAiStudioTab(tab);
-    setAiStudioOpen(true);
-  };
-
   const handlePickOriginLatLng = (lat: number, lng: number) => {
     // The 2D map is gone; picking a point on the map is no longer possible.
     // Keep the latitude/longitude entry usable through the address search only.
@@ -616,21 +605,12 @@ export default function App() {
               </button>
               <button
                 type="button"
-                aria-label="Đặt lịch khám và Y tế số"
+                aria-label="Chuẩn bị đi khám"
                 onClick={() => handleOpenDigitalHealth('booking')}
                 className="hb-navlink"
               >
                 <CalendarCheck2 className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-                Đặt lịch
-              </button>
-              <button
-                type="button"
-                aria-label="AI Studio và Quay Video 3D"
-                onClick={() => handleOpenAiStudio('cinema')}
-                className="hb-navlink hidden lg:inline-flex"
-              >
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-                Ghi hình &amp; AI
+                Chuẩn bị đi khám
               </button>
               <button
                 type="button"
@@ -642,6 +622,15 @@ export default function App() {
                 <Navigation className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
                 Đường vào
               </button>
+              <button
+                type="button"
+                aria-label="Hồ sơ bệnh viện"
+                onClick={() => handleOpenInfoModal('overview')}
+                className="hb-navlink"
+              >
+                <Info className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                Hồ sơ
+              </button>
             </nav>
 
             <span className="mx-0.5 hidden h-6 w-px bg-[var(--hb-line)] md:block" aria-hidden="true" />
@@ -649,7 +638,7 @@ export default function App() {
             {/* Mobile-only shortcuts */}
             <button
               type="button"
-              aria-label="Đặt lịch khám và Y tế số"
+              aria-label="Chuẩn bị đi khám"
               onClick={() => handleOpenDigitalHealth('booking')}
               className="hb-iconbtn md:hidden"
             >
@@ -716,7 +705,7 @@ export default function App() {
                   },
                 },
                 {
-                  label: 'Đặt lịch & Y tế số',
+                  label: 'Chuẩn bị đi khám',
                   Icon: CalendarCheck2,
                   run: () => handleOpenDigitalHealth('booking'),
                 },
@@ -724,11 +713,6 @@ export default function App() {
                   label: 'Đường vào bệnh viện',
                   Icon: Navigation,
                   run: () => setRoutePanelOpen(true),
-                },
-                {
-                  label: 'Ghi hình & AI Studio',
-                  Icon: Sparkles,
-                  run: () => handleOpenAiStudio('cinema'),
                 },
                 {
                   label: 'Hồ sơ bệnh viện 2026',
@@ -984,7 +968,6 @@ export default function App() {
         active={tourActive}
         stepIndex={tourStep}
         onStepChange={applyTourStop}
-        onOpenAiVoice={(blockId) => handleOpenAiStudio('voice', blockId)}
         onClose={() => setTourActive(false)}
       />
 
@@ -994,7 +977,6 @@ export default function App() {
           onClose={() => setSelectedBlockId(null)}
           onRouteToBlock={handleRouteToBlock}
           onOpenBooking={(blockId) => handleOpenDigitalHealth('booking', blockId)}
-          onOpenAiVoice={(blockId) => handleOpenAiStudio('voice', blockId)}
         />
       )}
 
@@ -1002,18 +984,6 @@ export default function App() {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectBlock={handleSelectBlock}
-        onRouteToBlock={handleRouteToBlock}
-      />
-
-      <AIStudioModal
-        open={aiStudioOpen}
-        initialTab={aiStudioTab}
-        onClose={() => setAiStudioOpen(false)}
-        sceneRef={sceneRef}
-        selectedBlockId={selectedBlockId}
-        lightingMode={lightingMode}
-        activeRoute={activeRoute}
-        onFocusBlock={(blockId) => handleFocusBlockFromModal(blockId)}
         onRouteToBlock={handleRouteToBlock}
       />
 

@@ -675,7 +675,7 @@ export function HospitalInfoModal({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="hb-soft max-w-xl text-xs leading-relaxed">
-                  Kết nối dữ liệu thực tế chuẩn kiến trúc 3D mở mái, Google Gemini AI, OpenStreetMap, OSRM và thời tiết miễn phí:
+                  Nguồn dữ liệu, bản quyền hình ảnh và trạng thái kết nối của Sổ tay chỉ dẫn:
                 </p>
                 {onRefreshOsm && (
                   <button
@@ -691,29 +691,24 @@ export function HospitalInfoModal({
               </div>
               {[
                 {
-                  name: 'Google Gemini AI Studio & Quay Drone 3D',
-                  detail: 'Trợ lý dẫn đường AI kết nối Google Search, thuyết minh giọng nói tiếng Việt AI (Gemini TTS), xuất kịch bản Veo 3 & quay video 3D Drone trực tiếp',
-                  status: 'Tích hợp sẵn',
-                },
-                {
                   name: 'OpenStreetMap & Overpass API (Bên thứ 3)',
-                  detail: `120 công trình lân cận 3D, 69 tuyến đường thực tế, mặt cắt mở mái 33 khối nhà, sông Đà & ${osmPoiCount} tiện ích quanh viện`,
+                  detail: `Dữ liệu đô thị lân cận: 120 công trình, 69 tuyến đường, sông Đà & ${osmPoiCount} tiện ích quanh viện. Mặt bằng và khối nhà trong khuôn viên được dựng thủ công từ sơ đồ bệnh viện, không phải bản sao số đo đạc.`,
                   status: serviceStatus.osmOverpass === 'live' ? 'Đồng bộ trực tiếp' : 'Dữ liệu chuẩn OSM',
                 },
                 {
                   name: 'Project-OSRM Public Routing (Bên thứ 3)',
-                  detail: 'Tính tuyến thực tế theo đường phố cho Ô tô, Xe máy và Đi bộ nối liền vào đường dẫn phát sáng 3D',
+                  detail: 'Tham khảo hình học đường phố bên ngoài (chủ yếu cho ô tô). Khi OSRM không phản hồi, hướng dẫn dự phòng và mạng đường nội viện tự dựng sẽ được dùng. Thời gian là ước tính.',
                   status: serviceStatus.osrmRouting === 'live' ? 'Tuyến OSRM trực tiếp' : 'Tuyến chuẩn dự phòng',
                 },
                 {
                   name: 'Open-Meteo Weather, Air Quality & DEM (Bên thứ 4)',
-                  detail: 'Nhiệt độ, độ ẩm, gió, US AQI, PM2.5, UV & đồng bộ sương mù/mưa trực tiếp vào bầu trời 3D',
-                  status: serviceStatus.openMeteo === 'live' ? 'Đang đồng bộ 3D' : 'Sẵn sàng',
+                  detail: 'Nhiệt độ, độ ẩm, gió, US AQI, PM2.5 và UV hiển thị dưới dạng số liệu tham khảo. Cảnh 3D không mô phỏng thời tiết.',
+                  status: serviceStatus.openMeteo === 'live' ? 'Đang đồng bộ' : 'Chưa kết nối',
                 },
                 {
-                  name: 'Hệ sinh thái Y tế số (Bên thứ 5)',
-                  detail: 'VNeID/CCCD, tra cứu BHYT, Zalo OA, VietQR VietinBank/Viettel & Mạng lưới 6 bệnh viện tuyến Trung ương',
-                  status: 'Tích hợp sẵn',
+                  name: 'Tiện ích người bệnh',
+                  detail: 'Hướng dẫn giấy tờ BHYT/VNeID, tổng đài bệnh viện, quy trình khám và phiếu chuẩn bị đi khám (lưu trên thiết bị, không gửi lên hệ thống bệnh viện).',
+                  status: 'Thông tin tham khảo',
                 },
               ].map((item) => (
                 <div

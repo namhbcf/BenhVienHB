@@ -1,6 +1,6 @@
 {
-  "name": "Bệnh viện Đa khoa Tỉnh Hòa Bình 3D & Bản đồ Đường vào",
-  "description": "Mô hình kiến trúc 3D tương tác toàn khuôn viên Bệnh viện Đa khoa Tỉnh Hòa Bình tích hợp bản đồ thực tế và dẫn đường chuẩn từ Đường Cù Chính Lan vào từng khối nhà.",
+  "name": "Bệnh viện Đa khoa Hòa Bình — Sổ tay chỉ dẫn 3D & Đường vào",
+  "description": "Mô hình kiến trúc 3D mở mái khuôn viên Bệnh viện Đa khoa Hòa Bình: 33 khối nhà, bãi đỗ xe, đường nội bộ, hướng dẫn vào viện từ Đường Cù Chính Lan và quy trình khám bệnh.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

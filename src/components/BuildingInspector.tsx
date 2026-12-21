@@ -6,7 +6,6 @@ import {
   Navigation,
   Phone,
   Users,
-  Volume2,
   X,
 } from 'lucide-react';
 import {
@@ -23,7 +22,6 @@ interface BuildingInspectorProps {
   onClose: () => void;
   onRouteToBlock: (blockId: string) => void;
   onOpenBooking: (blockId: string) => void;
-  onOpenAiVoice?: (blockId: string) => void;
 }
 
 export function BuildingInspector({
@@ -31,7 +29,6 @@ export function BuildingInspector({
   onClose,
   onRouteToBlock,
   onOpenBooking,
-  onOpenAiVoice,
 }: BuildingInspectorProps) {
   if (!block) return null;
 
@@ -252,7 +249,7 @@ export function BuildingInspector({
           Dẫn đường 3D tới {block.code} ({preferredGate.shortName})
         </button>
 
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => onOpenBooking(block.id)}
@@ -265,20 +262,6 @@ export function BuildingInspector({
             />
             Đặt lịch
           </button>
-          {onOpenAiVoice && (
-            <button
-              type="button"
-              onClick={() => onOpenAiVoice(block.id)}
-              className="hb-btn hb-btn-soft min-h-11 gap-1.5 px-2 py-2 text-[11.5px] leading-tight"
-            >
-              <Volume2
-                className="h-3.5 w-3.5 shrink-0"
-                aria-hidden="true"
-                style={{ color: 'var(--hb-gold)' }}
-              />
-              Nghe AI
-            </button>
-          )}
           <a
             href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
             className="hb-btn min-h-11 gap-1.5 border-[color:var(--hb-accent)] bg-[var(--hb-accent-soft)] px-2 py-2 text-[11.5px] font-semibold leading-tight text-[color:var(--hb-accent)] transition-colors hover:bg-[var(--hb-accent)] hover:text-[color:var(--hb-on-accent)]"
