@@ -65,5 +65,6 @@ args = "--user-data-dir=""" & profileDir & """" & _
        " --window-size=1600,960" & _
        " --new-window """ & url & """"
 
-' 0 = hide the console window, False = do not wait for Chrome to exit.
-shell.Run """" & chrome & """ " & args, 0, False
+' 1 = show the Chrome window normally (wscript itself shows no console),
+' False = do not wait for Chrome to exit.
+shell.Run """" & chrome & """ " & args, 1, False
