@@ -1,20 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Box,
   CalendarCheck2,
   Camera,
   ChevronDown,
   ChevronUp,
-  CloudFog,
-  CloudRain,
   CloudSun,
-  Columns2,
   Compass,
   Download,
   HeartPulse,
   Info,
   ListOrdered,
-  Map as MapIcon,
   Minus,
   Moon,
   Navigation,
@@ -32,11 +27,6 @@ import {
   HOSPITAL_PROFILE_2026,
   type GateId,
 } from './data/hospitalData';
-import {
-  getWeatherEffectLabel,
-  mapWeatherCodeTo3DEffect,
-  type Weather3DEffect,
-} from './data/partnersData';
 import { REAL_OSM_POIS, type RealOsmPoi } from './data/realOsmContext';
 import { GUIDED_3D_TOUR_STOPS } from './data/youtubeVideos';
 import {
@@ -55,10 +45,12 @@ import {
   type CombinedEntranceRoute,
 } from './utils/campusRouting';
 import {
-  HospitalScene3D,
-  type CameraSyncInfo,
-  type HospitalScene3DHandle,
-  type LightingMode3D,
+  HospitalScene,
+} from './scene/HospitalScene';
+import type {
+  CameraSyncInfo,
+  HospitalScene3DHandle,
+  LightingMode3D,
 } from './scene/HospitalScene3D';
 import { EntranceRoutePanel } from './components/EntranceRoutePanel';
 import { BuildingInspector } from './components/BuildingInspector';
@@ -76,8 +68,6 @@ import { AIStudioModal, type AIStudioTab } from './components/AIStudioModal';
 import { EmergencyCard } from './components/EmergencyCard';
 import { PatientJourneyPanel } from './components/PatientJourneyPanel';
 
-type WeatherOverride = 'auto' | Weather3DEffect;
-
 interface CustomOrigin {
   lat: number;
   lng: number;
@@ -94,7 +84,6 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [showGreenery, setShowGreenery] = useState(true);
   const [lightingMode, setLightingMode] = useState<LightingMode3D>('day');
-  const [weatherOverride, setWeatherOverride] = useState<WeatherOverride>('auto');
   const [cameraBearingDeg, setCameraBearingDeg] = useState(0);
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
@@ -169,12 +158,6 @@ export default function App() {
     mobileQuery.addEventListener('change', onChange);
     return () => mobileQuery.removeEventListener('change', onChange);
   }, []);
-
-  // Derived 3D weather effect (auto-synced to Open-Meteo live weather code, or manual override)
-  const effectiveWeather3D: Weather3DEffect = useMemo(() => {
-    if (weatherOverride !== 'auto') return weatherOverride;
-    return mapWeatherCodeTo3DEffect(weather?.weatherCode);
-  }, [weatherOverride, weather?.weatherCode]);
 
   // Auto-connect free Open-Meteo live weather/elevation + AQI on boot
   useEffect(() => {
@@ -433,15 +416,6 @@ export default function App() {
     });
   };
 
-  const handleCycleWeather = () => {
-    setWeatherOverride((cur) => {
-      if (cur === 'auto') return 'mist';
-      if (cur === 'mist') return 'rain';
-      if (cur === 'rain') return 'clear';
-      return 'auto';
-    });
-  };
-
   const handleCameraChange = useCallback(
     (info: CameraSyncInfo) => {
       setCameraBearingDeg(Math.round(info.bearingDeg));
@@ -472,14 +446,13 @@ export default function App() {
           MAIN VIEWPORT AREA — 100% 3D OPEN-ROOF DIGITAL TWIN (no 2D map)
          ================================================================ */}
       <main className="relative z-0 isolate h-full w-full">
-        <HospitalScene3D
+        <HospitalScene
           ref={sceneRef}
           selectedBlockId={selectedBlockId}
           onSelectBlock={handleSelectBlock}
           activeRoute={activeRoute}
           showGreenery={showGreenery}
           lightingMode={lightingMode}
-          weatherEffect={effectiveWeather3D}
           driveAlongRoute={driveAlongRoute}
           onDriveFinished={() => setDriveAlongRoute(false)}
           onCameraChange={handleCameraChange}
@@ -697,26 +670,6 @@ export default function App() {
             <Compass className="h-4 w-4" />
           </button>
 
-          {/* Weather 3D atmosphere cycle */}
-          <button
-            type="button"
-            onClick={handleCycleWeather}
-            title={`Thời tiết 3D (${weatherOverride === 'auto' ? 'Tự động Open-Meteo' : 'Mô phỏng'}): ${getWeatherEffectLabel(effectiveWeather3D)} — Nhấn để chuyển`}
-            aria-label="Chuyển hiệu ứng thời tiết 3D"
-            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors ${
-              effectiveWeather3D === 'rain' || effectiveWeather3D === 'mist'
-                ? 'bg-sky-100 dark:bg-sky-900/70 text-sky-700 dark:text-sky-300'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            {effectiveWeather3D === 'rain' ? (
-              <CloudRain className="h-4 w-4" />
-            ) : effectiveWeather3D === 'mist' ? (
-              <CloudFog className="h-4 w-4" />
-            ) : (
-              <CloudSun className="h-4 w-4" />
-            )}
-          </button>
       </aside>
 
       {/* ================================================================

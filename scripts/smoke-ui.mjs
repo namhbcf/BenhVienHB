@@ -1,4 +1,4 @@
-﻿import { chromium } from 'playwright-core';
+import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 
 /**
@@ -71,8 +71,18 @@ if (useSwiftShader) {
   const canvas = page.locator('[data-testid="hospital-3d-viewport"] canvas');
   expect((await canvas.count()) > 0, 'canvas 3D được tạo khi có WebGL');
 } else {
-  const fallback = page.getByText('Trình duyệt đang chặn đồ họa 3D (WebGL)');
-  expect((await fallback.count()) > 0, 'hiện thông báo fallback khi không có WebGL');
+  // No WebGL: the app must NOT show an error — it silently swaps to the
+  // Canvas-2D isometric projector so patients still see the 3D campus.
+  const softScene = page.locator('[data-testid="hospital-soft-3d-viewport"] canvas');
+  expect((await softScene.count()) > 0, 'tự động chuyển sang mô hình 3D tương thích khi không có WebGL');
+  expect(
+    (await page.getByText('Trình duyệt đang chặn đồ họa 3D (WebGL)').count()) === 0,
+    'không hiện thông báo lỗi WebGL cho người dùng',
+  );
+  expect(
+    (await page.getByText('Chế độ tương thích · tự động').count()) > 0,
+    'có nhãn cho biết đang ở chế độ tương thích tự động',
+  );
 }
 
 await page.screenshot({ path: `${OUT_DIR}/01-home${useSwiftShader ? '-webgl' : '-nowebgl'}.png` });

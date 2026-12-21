@@ -424,7 +424,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Khoa Nội hô hấp – Lao tại Tầng 6 Nhà B9 triển khai thường quy kỹ thuật nội soi phế quản giúp phát hiện sớm tổn thương phổi và xử trí dị vật đường thở.',
     blockId: 'B9',
-    cameraPreset: 'overview',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'wXYSOnXEEUE',
@@ -556,7 +556,7 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
     title: 'Nhà B3 · Trái tim Kỹ thuật cao & Cầu nối trung tâm',
     subtitle: 'Điểm dừng 3/6 · 4 tầng: CĐHA – Xét nghiệm – ICU – Phẫu thuật',
     description:
-      'Tòa nhà 4 tầng nằm ngay chính diện Hòn non bộ: Tầng 1 là Chẩn đoán hình ảnh và khu Nội soi tiêu hóa – Thăm dò chức năng; Tầng 2 gồm Hóa sinh, Vi sinh, Huyết học; Tầng 3 là Hồi sức tích cực 1 và 2 (ICU 1–2); Tầng 4 là Khoa Phẫu thuật Gây mê hồi sức.',
+      'Tòa nhà 4 tầng nằm ngay chính diện Hòn non bộ: Tầng 1 là Chẩn đoán hình ảnh (CĐHA) và khu Nội soi tiêu hóa – Thăm dò chức năng; Tầng 2 gồm Hóa sinh, Vi sinh, Huyết học; Tầng 3 là Hồi sức tích cực 1 và Hồi sức tích cực 2 (ICU 1–2); Tầng 4 là Khoa Phẫu thuật Gây mê hồi sức.',
     cameraPreset: 'cluster_b3_b8_b6',
     blockId: 'B3',
     videoId: 'u346db8zChQ',
@@ -567,7 +567,7 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
     title: 'Nhà B8 (5 tầng) · Khối Ngoại khoa & Phục hồi chức năng',
     subtitle: 'Điểm dừng 4/6 · Bố cục lệch trái sau Nhà B3',
     description:
-      'Khối điều trị ngoại khoa 5 tầng gồm Phục hồi chức năng (Tầng 1), Chấn thương chỉnh hình (Tầng 2), Tiết niệu – Nam học (Tầng 3), Ngoại tổng hợp (Tầng 4) và Ngoại thần kinh (Tầng 5). Khoa Ung bướu điều trị tại tòa Nhà B5 riêng phía sau B6.',
+      'Khối điều trị ngoại khoa 5 tầng gồm: Tầng 1 là Khoa Vật lý trị liệu – Phục hồi chức năng; Tầng 2 là Khoa Chấn thương chỉnh hình; Tầng 3 là Khoa Ngoại tiết niệu & Nam học; Tầng 4 là Khoa Ngoại tổng hợp; Tầng 5 là Khoa Ngoại thần kinh. Khoa Ung bướu điều trị tại tòa Nhà B5 riêng phía sau B6.',
     cameraPreset: 'cluster_b3_b8_b6',
     blockId: 'B8',
     videoId: 'G052ovTxe8U',

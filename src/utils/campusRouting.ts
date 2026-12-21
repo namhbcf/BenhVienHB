@@ -100,6 +100,10 @@ export const ROAD_NODES: RoadGraphNode[] = [
   { id: 'spine_w2', x: -96, z: 55, label: 'Đường biên Đông Bắc (cạnh A2/B4)' },
   { id: 'spine_e1', x: 32, z: 55, label: 'Trục giữa B3 – Căng tin – A1' },
   { id: 'spine_e2', x: 77, z: 55, label: 'Trục Cổng số 2 (cạnh A1 & PKC2)' },
+  // Hành lang phía Đông Siêu thị (x = 31, z = 66): nằm ngoài ST (x max 29.75) và
+  // ngoài B3/CT, dùng để từ đại lộ trước mặt tiền vòng xuống trục B3–B6 mà không
+  // cắt góc Siêu thị như đoạn chéo ave1_e1 → spine_e1 trước đây.
+  { id: 'corr_st_ct_top', x: 31, z: 66, label: 'Hành lang Đông Siêu thị (giữa ST & Căng tin)' },
   // Hành lang tránh Căng tin CT (footprint x 32.5–41.5, z 41–51):
   // x = 31 nằm giữa Siêu thị ST (x max 29.25) và CT (x min 32.5) — hở 1.75 m / 1.5 m;
   // z 34–45 nằm dưới CT (z min 41). Nhờ vậy trục B3 → B6 không còn xuyên mái Căng tin.
@@ -148,7 +152,11 @@ export const ROAD_NODES: RoadGraphNode[] = [
   { id: 'corr_pko_xlnt_s', x: 70.5, z: -84, label: 'Ngách sau XLNT ra Đường vành đai' },
 ];
 
-const INTERNAL_EDGES: [string, string][] = [
+/**
+ * Danh sách cạnh của mạng đường nội viện (dùng cho kiểm thử hình học:
+ * không được có cạnh nào cắt xuyên footprint khối nhà).
+ */
+export const INTERNAL_EDGES: [string, string][] = [
   // Gate 1 threshold & Hòn non bộ loop
   ['ccl_g1_curb', 'g1_inside'],
   ['g1_inside', 'hon_non_bo_s'],
@@ -173,7 +181,10 @@ const INTERNAL_EDGES: [string, string][] = [
   ['spine_w2', 'ave2_w2'],
   ['ave1_w1', 'spine_w1'],
   ['spine_w1', 'ave2_w1'],
-  ['ave1_e1', 'spine_e1'],
+  // [SỬA] Trước đây là ['ave1_e1', 'spine_e1'] — đoạn (24,80)→(32,55) cắt góc Siêu thị ST
+  // (x 20.75–29.25, z 50–62, cộng lề 0.5 m là x ≤ 29.75). Đi vòng qua hành lang x = 31.
+  ['ave1_e1', 'corr_st_ct_top'],
+  ['corr_st_ct_top', 'spine_e1'],
   // [SỬA] Trước đây là ['spine_e1', 'ave2_e1'] — đoạn (32,55)→(38,31) cắt chéo Căng tin CT
   // (x 32.5–41.5, z 41–51). Thay bằng hành lang x = 31: spine_e1 → corr_st_ct_n (31,45)
   // → corr_st_ct_s (31,34) → ave2_e1 (38,31) chỉ men theo hông Đông CT.
@@ -442,12 +453,57 @@ export function inferEntrySideFromLatLng(origin: LatLngPoint): ApproachOrigin['e
   return 'sw_ccl';
 }
 
+/** Tổng chiều dài polyline (m) của một chuỗi node đường nội bộ. */
+function measureNodePathMeters(path: RoadGraphNode[]): number {
+  let meters = 0;
+  for (let i = 1; i < path.length; i++) {
+    meters += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+  }
+  return meters;
+}
+
 /**
  * Resolve which gate should be used when mode is 'auto'.
+ *
+ * Ma trận chọn cổng theo phương tiện:
+ * - driving: Cổng số 1 (lối ô tô & cấp cứu), riêng khối có preferredGate 'gate_rear'
+ *   (Nhà Đại Thể, khu kỹ thuật phía sau) giữ Cổng vành đai.
+ * - bike: Cổng số 2 khi khối vốn ưu tiên Cổng số 2 (khối Tây Nam: B5, B13, PKO, PKK…),
+ *   còn lại Cổng số 1.
+ * - foot: chọn cổng có tuyến nội viện NGẮN NHẤT tới sảnh khối (đo bằng tổng polyline của
+ *   findInternalRoadPath); hoà nhau thì ưu tiên Cổng số 1.
+ *
+ * Khi người dùng đã chọn cổng cụ thể thì luôn giữ nguyên cổng đó.
  */
-export function resolveGateForBlock(block: HospitalBlock, requestedGate: GateId | 'auto'): GateId {
+export function resolveGateForBlock(
+  block: HospitalBlock,
+  requestedGate: GateId | 'auto',
+  travelMode: 'driving' | 'bike' | 'foot' = 'driving',
+): GateId {
   if (requestedGate !== 'auto') return requestedGate;
-  return block.preferredGate;
+
+  if (travelMode === 'driving') {
+    return block.preferredGate === 'gate_rear' ? 'gate_rear' : 'gate1';
+  }
+
+  if (travelMode === 'bike') {
+    return block.preferredGate === 'gate2' ? 'gate2' : 'gate1';
+  }
+
+  // foot: so sánh chiều dài tuyến nội viện thực tế từ cửa ngõ từng cổng tới sảnh khối.
+  let bestGate: GateId = 'gate1';
+  let bestMeters = Number.POSITIVE_INFINITY;
+  for (const gateId of ['gate1', 'gate2', 'gate_rear'] as const) {
+    const path = findInternalRoadPath(HOSPITAL_GATES[gateId].streetNodeId, block.dropOff.nodeId);
+    if (path.length === 0) continue;
+    const meters = measureNodePathMeters(path);
+    // Dùng '<' để khi hoà nhau Cổng số 1 (xét trước) luôn được giữ.
+    if (meters < bestMeters) {
+      bestMeters = meters;
+      bestGate = gateId;
+    }
+  }
+  return bestGate;
 }
 
 /**
@@ -472,7 +528,8 @@ export function buildCombinedEntranceRoute(params: {
   const block =
     HOSPITAL_BLOCKS.find((b) => b.id === params.destinationBlockId) ??
     HOSPITAL_BLOCKS.find((b) => b.id === 'B3')!;
-  const gateId = resolveGateForBlock(block, params.gateSelection);
+  // Truyền travelMode xuống để chọn cổng đúng theo phương tiện (auto → cổng phù hợp).
+  const gateId = resolveGateForBlock(block, params.gateSelection, travelMode);
   const gate = HOSPITAL_GATES[gateId];
 
   const entrySide =
@@ -561,58 +618,94 @@ export function buildCombinedEntranceRoute(params: {
   );
 
   // 5. Crisp Vietnamese turn-by-turn entrance steps
+  // Phân bổ khoảng cách theo hành trình thực tế: ra tới cổng (external) → qua cổng (gate)
+  // → nội viện (internal). Bước 'gate' lấy đúng độ dài cửa ngõ (node ngoài → node trong viện)
+  // thay vì hard-code 22 m, bước nội viện cuối nhận toàn bộ phần còn lại, nhờ vậy
+  // tổng distanceMeters của các bước luôn khớp tuyệt đối totalDistanceMeters.
+  const gateApronMeters = (() => {
+    if (internalLocal.length < 2) return Math.min(22, internalDistanceMeters);
+    const firstLeg = Math.hypot(
+      internalLocal[1].x - internalLocal[0].x,
+      internalLocal[1].z - internalLocal[0].z,
+    );
+    return Math.min(internalDistanceMeters, Math.max(0, Math.round(firstLeg)));
+  })();
+  const internalRemainderMeters = Math.max(0, internalDistanceMeters - gateApronMeters);
+
   const steps: RouteStep[] = [];
-  if (entrySide === 'ne_bridge') {
+  const isRearGate = gateId === 'gate_rear';
+  // Cổng vành đai nằm phía sau, chỉ vào được từ Đường Trần Hưng Đạo → Đường vành đai.
+  // Với mọi hướng tới KHÔNG phải 'se_thd' (đã ở sẵn Trần Hưng Đạo) phải hướng dẫn đi vòng
+  // qua Đường Trần Hưng Đạo / An Dương Vương, không chỉ nói Cù Chính Lan hay đảo tam giác.
+  const rearGateDetourHint =
+    'vòng qua Đường Trần Hưng Đạo – An Dương Vương để vào Đường vành đai phía sau bệnh viện (bỏ qua Cổng số 1 và Cổng số 2)';
+
+  if (isRearGate && entrySide !== 'se_thd') {
+    const fromBridge = entrySide === 'ne_bridge';
+    const fromNtp = entrySide === 'sw_ntp';
     steps.push({
-      instruction: `Xuất phát từ ${params.origin.name}, đi qua Cầu Hữu Nghị và đảo tam giác nhập làn Đường Cù Chính Lan`,
-      distanceMeters: externalDistanceMeters,
-      phase: 'external',
-    });
-  } else if (entrySide === 'se_thd') {
-    steps.push({
-      instruction:
-        gateId === 'gate_rear'
-          ? `Đi dọc Đường Trần Hưng Đạo, rẽ trực tiếp vào Đường vành đai phục vụ tang lễ`
-          : `Đi dọc Đường Trần Hưng Đạo lên đảo tam giác, rẽ trái vào Đường Cù Chính Lan`,
-      distanceMeters: externalDistanceMeters,
-      phase: 'external',
-    });
-  } else if (entrySide === 'sw_ntp') {
-    steps.push({
-      instruction: `Từ Đường Nguyễn Tri Phương rẽ phải ra Đường Cù Chính Lan, qua điểm mở dải phân cách`,
+      instruction: fromBridge
+        ? `Xuất phát từ ${params.origin.name}, qua Cầu Hữu Nghị – đảo tam giác, đi dọc Đường Cù Chính Lan rồi ${rearGateDetourHint}`
+        : fromNtp
+          ? `Từ Đường Nguyễn Tri Phương rẽ ra Đường Cù Chính Lan, rồi ${rearGateDetourHint}`
+          : `Đi dọc Đường Cù Chính Lan qua mặt tiền bệnh viện rồi ${rearGateDetourHint}`,
       distanceMeters: externalDistanceMeters,
       phase: 'external',
     });
   } else {
-    steps.push({
-      instruction: `Đi dọc Đường Cù Chính Lan hướng Đông Bắc, qua điểm mở dải phân cách trước mặt tiền bệnh viện`,
-      distanceMeters: externalDistanceMeters,
-      phase: 'external',
-    });
+    if (entrySide === 'ne_bridge') {
+      steps.push({
+        instruction: `Xuất phát từ ${params.origin.name}, đi qua Cầu Hữu Nghị và đảo tam giác nhập làn Đường Cù Chính Lan`,
+        distanceMeters: externalDistanceMeters,
+        phase: 'external',
+      });
+    } else if (entrySide === 'se_thd') {
+      steps.push({
+        instruction: isRearGate
+          ? `Đi dọc Đường Trần Hưng Đạo, rẽ trực tiếp vào Đường vành đai phục vụ tang lễ`
+          : `Đi dọc Đường Trần Hưng Đạo lên đảo tam giác, rẽ trái vào Đường Cù Chính Lan`,
+        distanceMeters: externalDistanceMeters,
+        phase: 'external',
+      });
+    } else if (entrySide === 'sw_ntp') {
+      steps.push({
+        instruction: `Từ Đường Nguyễn Tri Phương rẽ phải ra Đường Cù Chính Lan, qua điểm mở dải phân cách`,
+        distanceMeters: externalDistanceMeters,
+        phase: 'external',
+      });
+    } else {
+      steps.push({
+        instruction: `Đi dọc Đường Cù Chính Lan hướng Đông Bắc, qua điểm mở dải phân cách trước mặt tiền bệnh viện`,
+        distanceMeters: externalDistanceMeters,
+        phase: 'external',
+      });
+    }
   }
 
   steps.push({
-    instruction:
-      gateId === 'gate1'
+    instruction: isRearGate
+      ? 'Rẽ vào Cổng Đường vành đai phía sau từ Đường Trần Hưng Đạo (khu Nhà Đại Thể & kỹ thuật), không chạy tiếp ra mặt tiền'
+      : gateId === 'gate1'
         ? entrySide === 'ne_bridge' || entrySide === 'se_thd'
           ? 'Rẽ phải chuẩn làn vào Cổng số 1 (Lối ô tô & Cấp cứu), đi thẳng tới vòng xuyến Hòn non bộ'
           : 'Rẽ trái qua điểm mở dải phân cách vào Cổng số 1 (Lối ô tô & Cấp cứu), tiến vào Hòn non bộ'
-        : gateId === 'gate2'
-          ? 'Chuyển làn rẽ vào Cổng số 2 (Lối xe máy khách hàng, cạnh nhà gửi xe PKK)'
-          : 'Vào Cổng Đường vành đai phía sau (khu Nhà Đại Thể & kỹ thuật)',
-    distanceMeters: 22,
+        : 'Chuyển làn rẽ vào Cổng số 2 (Lối xe máy khách hàng, cạnh nhà gửi xe PKK)',
+    distanceMeters: gateApronMeters,
     phase: 'gate',
   });
 
-  // Add key internal landmark hops
+  // Add key internal landmark hops (bước nội viện cuối nhận phần còn lại của quãng trong viện)
   const landmarkHops = internalNodes
     .slice(2)
     .filter((n) => n.label)
     .slice(0, 3);
-  if (landmarkHops.length > 0) {
+  if (internalRemainderMeters > 0) {
     steps.push({
-      instruction: `Theo đường nội bộ qua ${landmarkHops.map((h) => h.label).join(' → ')}`,
-      distanceMeters: Math.max(15, internalDistanceMeters - 22),
+      instruction:
+        landmarkHops.length > 0
+          ? `Theo đường nội bộ qua ${landmarkHops.map((h) => h.label).join(' → ')}`
+          : `Theo đường nội bộ từ cổng vào tới sảnh ${block.code}, đi theo biển chỉ dẫn của bệnh viện`,
+      distanceMeters: internalRemainderMeters,
       phase: 'internal',
     });
   }

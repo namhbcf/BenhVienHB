@@ -100,11 +100,11 @@ export function EntranceRoutePanel({
           <div className="flex items-center gap-2">
             <Navigation className="h-4 w-4 text-sky-700 dark:text-sky-400 shrink-0" />
             <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-              Dẫn đường vào chuẩn từ Bản đồ
+              Dẫn đường vào viện
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            OSRM + Nominatim thực tế · Đường dẫn phát sáng 3D
+            Tìm địa chỉ thực tế · Đường dẫn phát sáng trên mô hình 3D
           </p>
         </div>
         <button

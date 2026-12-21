@@ -168,16 +168,26 @@ export function selectTtsFocusFloors(
   return picked;
 }
 
-/** Dựng câu thuyết minh TTS cho một khối nhà; chỉ nói "trên đường Cù Chính Lan" với Cổng số 1 / Cổng số 2. */
+/**
+ * Dựng câu thuyết minh TTS cho một khối nhà; chỉ nói "trên đường Cù Chính Lan" với Cổng số 1 / Cổng số 2.
+ * Tầng trệt được đọc đầy đủ hơn (tối đa 3 mục) vì là nơi người bệnh đặt chân tới đầu tiên; các tầng
+ * còn lại đọc tối đa 2 khoa đầu tiên để lời thuyết minh gọn, dễ nghe.
+ */
 export function buildTtsBlockScript(block: HospitalBlock): string {
   const gate = HOSPITAL_GATES[block.preferredGate];
-  const topDepts = selectTtsFocusFloors(block)
-    .map((f) => `${f.label} có ${f.departments.slice(0, 2).join(' và ')}`)
+  const focusFloors = selectTtsFocusFloors(block);
+  const groundFloor =
+    [...block.floorDetails].sort((a, b) => a.floor - b.floor).find((f) => f.floor === 1) ??
+    [...block.floorDetails].sort((a, b) => a.floor - b.floor)[0];
+  const topDepts = focusFloors
+    .map((f) =>
+      `${f.label} có ${f.departments.slice(0, f === groundFloor ? 3 : 2).join(' và ')}`,
+    )
     .join('. ');
   const approachPhrase =
     gate.id === 'gate1' || gate.id === 'gate2'
       ? `Quý khách nên di chuyển qua ${gate.name} trên đường Cù Chính Lan để tới khối nhà này nhanh nhất.`
-      : `Quý khách nên di chuyển qua ${gate.name} theo Đường vành đai phía sau (kết nối từ Đường Trần Hưng Đạo) để tới khối nhà này thuận tiện nhất.`;
+      : `Quý khách nên di chuyển qua ${gate.name}, kết nối từ Đường Trần Hưng Đạo vào Đường vành đai phía sau, để tới khối nhà này thuận tiện nhất.`;
   const summary = block.summary.trim().replace(/\.+$/u, '');
   const floorSentence = topDepts ? ` ${topDepts}.` : '';
   return `Đây là khối nhà ${block.code}, ${block.name}, quy mô ${block.floors} tầng tại Bệnh viện Đa khoa tỉnh Hòa Bình. ${summary}.${floorSentence} ${approachPhrase}`;
@@ -272,7 +282,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       : null;
 
     try {
-      const prompt = buildGuidePrompt(question, activeBlock);
+      const prompt = buildGuidePrompt(question, activeBlock ?? null);
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',

@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
+﻿import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -10,7 +10,6 @@ import {
   SKYBRIDGES,
   type HospitalBlock,
 } from '../data/hospitalData';
-import type { Weather3DEffect } from '../data/partnersData';
 import {
   REAL_SURROUNDING_BUILDINGS,
   REAL_SURROUNDING_ROADS,
@@ -68,7 +67,6 @@ interface HospitalScene3DProps {
   activeRoute: CombinedEntranceRoute | null;
   showGreenery: boolean;
   lightingMode: LightingMode3D;
-  weatherEffect: Weather3DEffect;
   driveAlongRoute: boolean;
   onDriveFinished?: () => void;
   onCameraChange?: (info: CameraSyncInfo) => void;
@@ -482,7 +480,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       activeRoute,
       showGreenery,
       lightingMode,
-      weatherEffect,
       driveAlongRoute,
       onDriveFinished,
       onCameraChange,
@@ -516,7 +513,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       setSelectedBlock: (id: string | null) => void;
       setRoute: (route: CombinedEntranceRoute | null) => void;
       setGreenery: (visible: boolean) => void;
-      setAtmosphere: (mode: LightingMode3D, weather: Weather3DEffect) => void;
+      setAtmosphere: (mode: LightingMode3D) => void;
       setDriveMode: (active: boolean) => void;
       capture: () => string | null;
       getCanvas: () => HTMLCanvasElement | null;
@@ -733,34 +730,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         scene.add(pl);
         return pl;
       });
-
-      // Live 3D rain particle system (toggled when Open-Meteo or user selects 'rain')
-      const RAIN_COUNT = isSoftwareGl ? 320 : 850;
-      const rainPositions = new Float32Array(RAIN_COUNT * 6);
-      for (let i = 0; i < RAIN_COUNT; i++) {
-        const rx = (sRand() - 0.5) * 420;
-        const ry = sRand() * 140 + 4;
-        const rz = (sRand() - 0.5) * 420;
-        rainPositions[i * 6] = rx;
-        rainPositions[i * 6 + 1] = ry;
-        rainPositions[i * 6 + 2] = rz;
-        rainPositions[i * 6 + 3] = rx - 0.35;
-        rainPositions[i * 6 + 4] = ry - 3.6;
-        rainPositions[i * 6 + 5] = rz + 0.2;
-      }
-      const rainGeo = trackGeo(new THREE.BufferGeometry());
-      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-      const rainMat = trackMat(
-        new THREE.LineBasicMaterial({
-          color: 0xcbd5e1,
-          transparent: true,
-          opacity: 0.42,
-        }),
-      );
-      const rainSystem = new THREE.LineSegments(rainGeo, rainMat);
-      rainSystem.visible = false;
-      rainSystem.frustumCulled = false;
-      scene.add(rainSystem);
 
       // Crisp architectural Hòa Bình valley ground (satellite-free clean urban Digital Twin)
       const terrainTex = trackTex(createArchitecturalTerrainTexture(maxAniso));
@@ -2521,7 +2490,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       let isCinemaFlyover = false;
       let cinemaStartMs = 0;
       let cinemaDurationMs = 12000;
-      let isRaining = false;
       let disposed = false;
       let renderBusy = false;
       let renderDirty = false;
@@ -2705,25 +2673,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           needsMoreFrames = true;
         }
 
-        // Animate 3D falling rain particles when weatherEffect === 'rain'
-        if (isRaining && !isSoftwareGl) {
-          const posAttr = rainGeo.getAttribute('position') as THREE.BufferAttribute;
-          const arr = posAttr.array as Float32Array;
-          const fall = 95 * dt;
-          for (let i = 0; i < RAIN_COUNT; i++) {
-            const idx = i * 6;
-            arr[idx + 1] -= fall;
-            arr[idx + 4] -= fall;
-            if (arr[idx + 1] < 0.5) {
-              const resetY = 128 + (i % 24);
-              arr[idx + 1] = resetY;
-              arr[idx + 4] = resetY - 3.6;
-            }
-          }
-          posAttr.needsUpdate = true;
-          needsMoreFrames = true;
-        }
-
         // Smooth 3D Cinema Drone Flyover (for live WebM 3D video recording)
         if (isCinemaFlyover) {
           const elapsed = now - cinemaStartMs;
@@ -2781,10 +2730,9 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       });
       resizeObserver.observe(container);
 
-      const applyAtmosphere = (mode: LightingMode3D, weather: Weather3DEffect) => {
-        isRaining = weather === 'rain';
-        rainSystem.visible = isRaining;
-
+      // Weather particle effects were removed on purpose: the scene always renders
+      // in stable architectural lighting (day / golden hour / night).
+      const applyAtmosphere = (mode: LightingMode3D) => {
         // Compute sun direction for physical Sky shader
         const sunVec = new THREE.Vector3();
         let fogColorHex = 0xcfe4fa;
@@ -2795,7 +2743,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           skyDome.visible = true;
           skyDomeMat.map = skyTextures.night;
           skyDomeMat.needsUpdate = true;
-          nightStars.visible = weather === 'clear';
+          nightStars.visible = true;
           fogColorHex = 0x081020;
           baseFogDensity = 0.00135;
 
@@ -2855,14 +2803,14 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           const theta = THREE.MathUtils.degToRad(215);
           sunVec.setFromSphericalCoords(1, phi, theta);
           skyUniforms['sunPosition'].value.copy(sunVec);
-          skyUniforms['rayleigh'].value = weather === 'clear' ? 1.55 : 0.9;
-          skyUniforms['mieCoefficient'].value = weather === 'clear' ? 0.005 : 0.022;
+          skyUniforms['rayleigh'].value = 1.55;
+          skyUniforms['mieCoefficient'].value = 0.005;
 
           scene.environmentIntensity = 0.88;
-          fogColorHex = weather === 'clear' ? 0xd4e8fa : weather === 'mist' ? 0xdce6ee : 0xc6d4e2;
+          fogColorHex = 0xd4e8fa;
           baseFogDensity = 0.00088;
-          sunLight.color.setHex(weather === 'clear' ? 0xfff8ec : 0xeef4fa);
-          sunLight.intensity = weather === 'clear' ? 1.52 : weather === 'cloudy' ? 1.15 : 0.95;
+          sunLight.color.setHex(0xfff8ec);
+          sunLight.intensity = 1.52;
           sunLight.position.set(-140, 215, 165);
           hemiLight.color.setHex(0xe0f2fe);
           hemiLight.groundColor.setHex(0x9ab094);
@@ -2878,10 +2826,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           });
         }
 
-        // Modulate FogExp2 density smoothly for Hòa Bình mountain valley mist / rain
-        const weatherMultiplier =
-          weather === 'mist' ? 2.65 : weather === 'rain' ? 1.95 : weather === 'cloudy' ? 1.3 : 1.0;
-        const finalDensity = baseFogDensity * weatherMultiplier;
+        const finalDensity = baseFogDensity;
         scene.background = new THREE.Color(fogColorHex);
         scene.fog = new THREE.FogExp2(fogColorHex, finalDensity);
         requestRender();
@@ -2941,8 +2886,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           greeneryGroup.visible = visible;
           requestRender();
         },
-        setAtmosphere: (mode, weather) => {
-          applyAtmosphere(mode, weather);
+        setAtmosphere: (mode) => {
+          applyAtmosphere(mode);
         },
         setDriveMode: (active) => {
           isCinemaFlyover = false;
@@ -2974,7 +2919,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       // Sync initial props immediately
       controllerRef.current.setGreenery(showGreenery);
-      controllerRef.current.setAtmosphere(lightingMode, weatherEffect);
+      controllerRef.current.setAtmosphere(lightingMode);
       controllerRef.current.setSelectedBlock(selectedBlockId);
       controllerRef.current.setRoute(activeRoute);
 
@@ -3023,8 +2968,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
     }, [showGreenery]);
 
     useEffect(() => {
-      controllerRef.current?.setAtmosphere(lightingMode, weatherEffect);
-    }, [lightingMode, weatherEffect]);
+      controllerRef.current?.setAtmosphere(lightingMode);
+    }, [lightingMode]);
 
     useEffect(() => {
       controllerRef.current?.setDriveMode(driveAlongRoute);
