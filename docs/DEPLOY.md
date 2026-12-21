@@ -106,6 +106,17 @@ Set-ItemProperty 'HKCU:\Software\Classes\bvweb3d' 'URL Protocol' ''
 Set-ItemProperty 'HKCU:\Software\Classes\bvweb3d\shell\open\command' '(default)' 'wscript.exe "C:\duongdan\launch-3d.vbs" "%1"'
 ```
 
+### Vì sao trang web không tự chạy được launcher trước khi tải?
+
+Trình duyệt chặn mọi lệnh mở ứng dụng ngoài (custom protocol) nếu không có thao tác người dùng. Đã thử nghiệm thực tế trên Chrome (profile bị tắt WebGL) cả 4 cách không cần click: `location.href`, thẻ `<meta http-equiv="refresh">`, `window.open`, và click giả lập bằng JS — **đều không mở được launcher**. Chỉ khi có thao tác thật (bấm nút / bấm biểu tượng) Chrome mới gọi `bvweb3d://` (đã test: click nút “Mở ngay bản 3D” → cửa sổ 3D mở với GPU thật).
+
+Vì vậy lệnh được đặt **trước khi vào web** theo hai cách:
+
+1. **Biểu tượng / Startup**: `Benh vien 3D (WebGL).lnk` có ở Desktop, Start Menu, và thư mục Startup (tự mở bản 3D khi đăng nhập Windows). Bấm đúp là launcher chạy trước rồi mới mở trang web trong Chrome đã bật WebGL. (Muốn tắt tự khởi động: xóa shortcut trong `shell:startup`.)
+2. **Protocol `bvweb3d://open`**: có thể dùng làm bookmark; mở launcher trước, sau đó trang web được tải.
+
+Với **các thiết bị khác** (điện thoại, tablet, máy tính khác): trình duyệt chuẩn đều bật WebGL mặc định nên chỉ cần vào thẳng https://bvweb.pages.dev/ là thấy 3D ngay, không cần launcher. Đã kiểm tra Chrome mở bình thường trên chính máy này (không cờ đặc biệt): renderer `Intel Iris Xe · Direct3D11`, canvas 3D xuất hiện, không có popup. Web không thể cài đặt hay bật WebGL thay cho thiết bị khác — chỉ khi trình duyệt của thiết bị đó bị tắt WebGL thì mới cần tải `launch-3d.cmd` từ popup (Windows) hoặc bật tăng tốc đồ họa thủ công.
+
 ## 6. Vòng đời cập nhật dữ liệu
 
 Dữ liệu bệnh viện nằm trong `src/data/hospitalData.ts`. Khi sửa (thêm khối, đổi khoa/phòng):
