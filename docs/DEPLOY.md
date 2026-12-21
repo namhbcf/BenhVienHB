@@ -88,7 +88,25 @@ npm run preview &          # cổng 4173
 npm run test:ui            # Chorme headless + chụp ảnh docs/screenshots/
 ```
 
-## 5. Vòng đời cập nhật dữ liệu
+## 5. Mở nhanh bản 3D trên Windows (không cần bật WebGL thủ công)
+
+Một số máy/trình duyệt tắt WebGL (GPU bị blocklist, Remote Desktop, Chrome chạy cờ `--use-gl=disabled`) nên cảnh 3D không dựng được. Trang web **không thể tự bật WebGL thay trình duyệt** (giới hạn bảo mật của browser), nhưng có sẵn cơ chế một-bấm:
+
+- `launch-3d.vbs` / `launch-3d.cmd` (trong thư mục dự án và trong `public/` để tải về): mở `https://bvweb.pages.dev/` bằng Chrome với hồ sơ riêng `%LOCALAPPDATA%\bvweb-chrome3d` và các cờ `--ignore-gpu-blocklist --enable-gpu-rasterization --enable-unsafe-swiftshader --no-first-run --no-default-browser-check --window-size=1600,960` → Chrome dùng GPU thật (ví dụ Intel Iris Xe · Direct3D11); chỉ khi máy không có GPU khả dụng mới rơi xuống SwiftShader.
+- Protocol `bvweb3d://` đăng ký trong `HKCU\Software\Classes\bvweb3d` (không cần quyền admin) trỏ tới `wscript.exe launch-3d.vbs "%1"`. Popup “Chỉ một bước để xem mô hình 3D” gọi protocol này khi bấm **“Mở ngay bản 3D (tự bật WebGL)”**.
+- Shortcut Desktop: **`Benh vien 3D (WebGL).lnk`** (máy đã cài đặt) → bấm đúp là vào thẳng cảnh 3D.
+
+Đăng ký lại trên máy Windows khác (PowerShell):
+
+```powershell
+$vbs = 'C:\duongdan\launch-3d.vbs'
+New-Item -Path 'HKCU:\Software\Classes\bvweb3d\shell\open\command' -Force | Out-Null
+Set-ItemProperty 'HKCU:\Software\Classes\bvweb3d' '(default)' 'URL:BVWeb 3D Launcher'
+Set-ItemProperty 'HKCU:\Software\Classes\bvweb3d' 'URL Protocol' ''
+Set-ItemProperty 'HKCU:\Software\Classes\bvweb3d\shell\open\command' '(default)' 'wscript.exe "C:\duongdan\launch-3d.vbs" "%1"'
+```
+
+## 6. Vòng đời cập nhật dữ liệu
 
 Dữ liệu bệnh viện nằm trong `src/data/hospitalData.ts`. Khi sửa (thêm khối, đổi khoa/phòng):
 

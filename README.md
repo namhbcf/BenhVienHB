@@ -1,4 +1,4 @@
-﻿# Bệnh viện Đa khoa Hòa Bình — Digital Twin 3D & Dẫn đường vào viện
+# Bệnh viện Đa khoa Hòa Bình — Digital Twin 3D & Dẫn đường vào viện
 
 Ứng dụng web một trang (SPA) dựng mô hình **3D mở mái toàn khuôn viên Bệnh viện Đa khoa Hòa Bình**
 (33 khối nhà, 45 khoa/phòng, 7 cầu nối trên cao, Đường Cù Chính Lan, bờ Sông Đà), kèm dẫn đường
@@ -22,7 +22,7 @@ và mô hình 3D, đồng thời bổ sung:
 | **Phiếu hẹn** | Đổi thành **“Phiếu chuẩn bị đi khám”** trung thực: có cảnh báo rõ không phải lịch hẹn đã xác nhận, validate họ tên/SĐT VN/ngày khám, lưu cục bộ, xuất **.ics** thêm vào lịch điện thoại. VietQR gắn nhãn **MINH HỌA**. |
 | **Routing** | Sửa lỗi tuyến 3D **xuyên qua Căng tin CT và Nhà B5**, chọn cổng theo phương tiện, tổng khoảng cách các bước khớp tổng tuyến. |
 | **Giờ hoạt động** | Mô hình giờ phục vụ theo khối: cấp cứu 24/7 (B4), nội trú 24/7 (B5, B7, B8, B9…), cận lâm sàng, hành chính, khu kỹ thuật — thay cho suy đoán cũ. |
-| **WebGL** | Luôn dựng cảnh Three.js gốc. Nếu trình duyệt chưa bật WebGL khi vào trang, **popup hướng dẫn bật WebGL tự động mở** (hướng dẫn theo Chrome/Edge, Firefox, Safari + nút “Bật WebGL & thử lại” không cần tải lại trang). Mất ngữ cảnh WebGL giữa chừng cũng mở lại popup. |
+| **WebGL** | Luôn dựng cảnh Three.js gốc (không có bản 2D). Nếu trình duyệt chưa bật WebGL khi vào trang, **popup tự động mở** với nút một-bấm **“Mở ngay bản 3D (tự bật WebGL)”**: trên Windows, nút này gọi protocol `bvweb3d://` đã đăng ký sẵn → mở Chrome với hồ sơ riêng đã cho phép GPU (`--ignore-gpu-blocklist`), dùng WebGL phần cứng (Intel/AMD/NVIDIA). Kèm biểu tượng **“Benh vien 3D (WebGL)”** ngoài Desktop (máy phát triển), nút “Tôi đã bật WebGL — thử lại”, và hướng dẫn thủ công thu gọn cho trình duyệt khác. Mất ngữ cảnh WebGL giữa chừng cũng mở lại popup. |
 | **Kiểm thử** | 60+ test `node:test` (dữ liệu, routing hình học, tìm kiếm, phiếu hẹn, cấp cứu, giờ hoạt động, API server) + smoke test giao diện bằng Chrome headless. |
 
 ---

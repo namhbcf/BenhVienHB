@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Gauge, MonitorSmartphone, Phone, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  ExternalLink,
+  MonitorSmartphone,
+  Phone,
+  RefreshCw,
+  Rocket,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
 import { detectBrowserFamily, type BrowserFamily } from '../utils/webgl';
 
 interface WebGLEnableModalProps {
@@ -14,7 +24,6 @@ interface WebGLEnableModalProps {
 interface BrowserGuide {
   name: string;
   steps: string[];
-  note?: string;
 }
 
 const CHROMIUM_STEPS = [
@@ -27,7 +36,7 @@ const CHROMIUM_STEPS = [
 const FIREFOX_STEPS = [
   'Mở menu ☰ → Cài đặt (Settings).',
   'Kéo xuống phần Hiệu suất (Performance).',
-  'Bỏ chọn “Sử dụng tăng tốc phần cứng khi có thể” rồi chọn lại — hoặc tắt “Chặn nội dung có thể gây chậm máy”.',
+  'Bật “Sử dụng tăng tốc phần cứng khi có thể” và tắt “Chặn nội dung có thể gây chậm máy”.',
   'Khởi động lại Firefox.',
 ];
 
@@ -52,22 +61,34 @@ const BROWSER_GUIDES: Record<BrowserFamily, BrowserGuide> = {
   },
 };
 
+type LaunchState = 'idle' | 'opening' | 'waiting';
+
 /**
  * Popup that opens automatically when the visitor enters the site without
- * WebGL (or when the GPU context is lost). It guides them to turn hardware
- * acceleration on and offers a one-click retry.
+ * WebGL (or when the GPU context is lost).
+ *
+ * On Windows it offers a single big button: "Mở ngay bản 3D" which launches the
+ * preconfigured Chrome profile (WebGL enabled) through the `bvweb3d://` handler
+ * installed on this machine, so the visitor does not need to change any setting.
+ * The manual guide stays available in a collapsible section.
  */
 export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }: WebGLEnableModalProps) {
   const family = useMemo(
     () => (typeof navigator !== 'undefined' ? detectBrowserFamily(navigator.userAgent) : 'other'),
     [],
   );
+  const isWindows = useMemo(
+    () => (typeof navigator !== 'undefined' ? /Windows/i.test(navigator.userAgent) : false),
+    [],
+  );
   const guide = BROWSER_GUIDES[family];
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const [launchState, setLaunchState] = useState<LaunchState>('idle');
   const [retryState, setRetryState] = useState<'idle' | 'checking' | 'still-blocked'>('idle');
 
   useEffect(() => {
     if (!open) {
+      setLaunchState('idle');
       setRetryState('idle');
       return;
     }
@@ -82,7 +103,36 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
     };
   }, [open, onClose]);
 
+  // Once the external 3D browser window has been requested, after a short delay
+  // switch to "waiting" so we can show where to look if nothing appeared.
+  useEffect(() => {
+    if (launchState !== 'opening') return;
+    const timer = window.setTimeout(() => setLaunchState('waiting'), 2600);
+    return () => window.clearTimeout(timer);
+  }, [launchState]);
+
   if (!open) return null;
+
+  const handleOneClickLaunch = () => {
+    setLaunchState('opening');
+    try {
+      // Custom protocol registered on this PC (HKCU\Software\Classes\bvweb3d).
+      // Browsers that do not know the protocol simply ignore the navigation.
+      window.location.href = 'bvweb3d://open';
+    } catch {
+      setLaunchState('waiting');
+    }
+  };
+
+  const handleRetry = () => {
+    setRetryState('checking');
+    window.setTimeout(() => {
+      onRetry();
+      window.setTimeout(() => {
+        setRetryState((prev) => (prev === 'checking' ? 'still-blocked' : prev));
+      }, 900);
+    }, 30);
+  };
 
   return (
     <div
@@ -94,21 +144,28 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
       onClick={onClose}
     >
       <div
-        className="hb-scroll flex max-h-[92vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border border-white/60 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="hb-scroll flex max-h-[94vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border border-white/60 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Header */}
         <div className="flex items-start gap-3 border-b border-slate-200 bg-gradient-to-r from-sky-50 to-indigo-50 px-5 py-4 dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
           <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-700 text-white">
             <MonitorSmartphone className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="webgl-enable-title" className="text-base font-bold leading-tight text-slate-900 dark:text-white sm:text-lg">
-              {contextLost ? 'Kết nối đồ họa 3D vừa bị gián đoạn' : 'Bật WebGL để xem mô hình 3D'}
+            <h2
+              id="webgl-enable-title"
+              className="text-base font-bold leading-tight text-slate-900 dark:text-white sm:text-lg"
+            >
+              {contextLost ? 'Kết nối đồ họa 3D vừa bị gián đoạn' : 'Chỉ một bước để xem mô hình 3D'}
             </h2>
-            <p id="webgl-enable-desc" className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            <p
+              id="webgl-enable-desc"
+              className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300"
+            >
               {contextLost
-                ? 'Trình duyệt vừa tạm dừng GPU (thường do máy ngủ hoặc driver khởi động lại). Nhấn “Bật lại WebGL & thử lại” để dựng lại mô hình 3D.'
-                : 'Mô hình 3D mở mái toàn khuôn viên bệnh viện sử dụng WebGL. Trình duyệt của bạn đang tắt WebGL hoặc chưa bật tăng tốc đồ họa, nên mô hình chưa hiển thị được.'}
+                ? 'Trình duyệt vừa tạm dừng GPU (thường do máy ngủ hoặc driver khởi động lại). Nhấn nút bên dưới để dựng lại mô hình 3D.'
+                : 'Trình duyệt hiện tại chưa bật WebGL nên chưa vẽ được mô hình 3D. Không cần làm gì phức tạp — bấm nút bên dưới, trang sẽ tự mở ở chế độ 3D đã bật sẵn WebGL.'}
             </p>
           </div>
           <button
@@ -122,31 +179,77 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/60">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <Gauge className="h-4 w-4 text-sky-700 dark:text-sky-400" aria-hidden="true" />
-              Hướng dẫn cho {guide.name}
+        <div className="space-y-3.5 px-5 py-4">
+          {/* ONE-CLICK primary action (Windows) */}
+          {isWindows && (
+            <div className="rounded-2xl border-2 border-sky-600 bg-sky-50/70 p-3.5 dark:border-sky-500 dark:bg-sky-950/40">
+              <button
+                type="button"
+                onClick={handleOneClickLaunch}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 sm:text-base"
+              >
+                <Rocket className="h-5 w-5 shrink-0" aria-hidden="true" />
+                {launchState === 'opening'
+                  ? 'Đang mở trình duyệt 3D...'
+                  : 'Mở ngay bản 3D (tự bật WebGL)'}
+              </button>
+              {launchState === 'idle' ? (
+                <p className="mt-2 text-center text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Một cửa sổ Chrome mới sẽ hiện mô hình 3D toàn khuôn viên. Nếu trình duyệt hỏi
+                  &ldquo;Mở ứng dụng?&rdquo;, chọn <strong>Mở liên kết</strong> (có thể tích
+                  &ldquo;Luôn cho phép&rdquo; để lần sau không hỏi lại).
+                </p>
+              ) : launchState === 'opening' ? (
+                <p className="mt-2 text-center text-xs text-sky-800 dark:text-sky-200" role="status">
+                  Đang khởi động cửa sổ 3D...
+                </p>
+              ) : (
+                <div role="status" className="mt-2 rounded-lg bg-white/80 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:bg-slate-900/70 dark:text-slate-200">
+                  Cửa sổ 3D chưa hiện? Bấm đúp biểu tượng{' '}
+                  <strong>“Benh vien 3D (WebGL)”</strong> trên Desktop, hoặc mở{' '}
+                  <button
+                    type="button"
+                    onClick={handleOneClickLaunch}
+                    className="font-semibold text-sky-700 underline dark:text-sky-300"
+                  >
+                    thử lại nút này
+                  </button>
+                  . Nếu vẫn không được, xem hướng dẫn thủ công bên dưới.
+                </div>
+              )}
             </div>
-            <ol className="mt-2.5 space-y-2">
-              {guide.steps.map((step, idx) => (
-                <li key={idx} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-slate-700 dark:text-slate-200">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-700 font-mono text-[11px] font-bold text-white">
-                    {idx + 1}
-                  </span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                Nếu đang dùng Remote Desktop, máy ảo hoặc trình duyệt bị quản trị công ty khóa GPU: hãy thử mở trang này
-                bằng Chrome/Edge mới nhất trên chính máy tính đó. Ô địa chỉ trình duyệt cũng có thể nhập{' '}
-                <span className="whitespace-nowrap rounded bg-white/70 px-1 font-mono text-[11px] dark:bg-slate-900/70">chrome://gpu</span>{' '}
-                để xem mục <em>WebGL</em> có ghi “Unavailable” hay không.
-              </span>
-            </div>
+          )}
+
+          {/* Secondary: already enabled WebGL manually? */}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={handleRetry}
+              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+                isWindows
+                  ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+                  : 'bg-sky-700 text-white hover:bg-sky-800'
+              }`}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${retryState === 'checking' ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              {retryState === 'checking'
+                ? 'Đang kiểm tra lại...'
+                : contextLost
+                  ? 'Bật lại WebGL & thử lại'
+                  : 'Tôi đã bật WebGL — thử lại'}
+            </button>
+            <a
+              href="https://get.webgl.org/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+            >
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              Kiểm tra WebGL
+            </a>
           </div>
 
           {retryState === 'still-blocked' && (
@@ -156,44 +259,57 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
             >
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                WebGL vẫn chưa được bật. Hãy làm theo hướng dẫn ở trên rồi <strong>khởi động lại trình duyệt</strong>,
-                sau đó quay lại trang này và nhấn “Bật WebGL &amp; thử lại”.
+                Trình duyệt này vẫn chưa bật WebGL. Cách dễ nhất:{' '}
+                {isWindows ? 'bấm nút “Mở ngay bản 3D” ở trên hoặc biểu tượng ngoài Desktop. ' : ''}
+                Còn nếu muốn tự bật, xem hướng dẫn thủ công bên dưới rồi khởi động lại trình duyệt.
               </span>
             </div>
           )}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onClick={() => {
-                setRetryState('checking');
-                // Give the scene a moment to mount and report back; if it fails
-                // again the parent keeps this dialog open and we explain why.
-                window.setTimeout(() => {
-                  onRetry();
-                  window.setTimeout(() => {
-                    setRetryState((prev) => (prev === 'checking' ? 'still-blocked' : prev));
-                  }, 900);
-                }, 30);
-              }}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-sky-800"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${retryState === 'checking' ? 'animate-spin' : ''}`}
+          {/* Collapsible manual guide — keeps the popup simple for non-technical visitors */}
+          <details className="group rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
+              <span>Không tự mở được? Hướng dẫn thủ công cho {guide.name}</span>
+              <ChevronDown
+                className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
                 aria-hidden="true"
               />
-              {retryState === 'checking' ? 'Đang kiểm tra lại...' : contextLost ? 'Bật lại WebGL & thử lại' : 'Bật WebGL & thử lại'}
-            </button>
-            <a
-              href="https://get.webgl.org/"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              Kiểm tra WebGL
-            </a>
-          </div>
+            </summary>
+            <div className="border-t border-slate-200 px-3.5 pb-3.5 pt-3 dark:border-slate-700">
+              <ol className="space-y-2">
+                {guide.steps.map((step, idx) => (
+                  <li
+                    key={idx}
+                    className="flex items-start gap-2.5 text-[13px] leading-relaxed text-slate-700 dark:text-slate-200"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-700 font-mono text-[11px] font-bold text-white">
+                      {idx + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Kiểm tra nhanh: gõ{' '}
+                  <span className="whitespace-nowrap rounded bg-white/70 px-1 font-mono text-[11px] dark:bg-slate-900/70">
+                    chrome://gpu
+                  </span>{' '}
+                  vào ô địa chỉ — mục <em>WebGL</em> phải ghi “Hardware accelerated” hoặc “Available”.
+                  Nếu vẫn khó, gọi tổng đài bệnh viện để được hỗ trợ trực tiếp.
+                </span>
+              </div>
+              <a
+                href="./launch-3d.cmd"
+                download="launch-3d.cmd"
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Tải công cụ mở nhanh cho máy Windows khác
+              </a>
+            </div>
+          </details>
 
           <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
             <span>Cần hỗ trợ? Gọi tổng đài bệnh viện</span>

@@ -110,6 +110,9 @@ export default function App() {
   const [webglBlocked, setWebglBlocked] = useState(false);
   const [webglContextLost, setWebglContextLost] = useState(false);
   const [webglRetryKey, setWebglRetryKey] = useState(0);
+  // Visitor may dismiss the popup; the 3D area then shows a small "open 3D" card.
+  const [webglPopupDismissed, setWebglPopupDismissed] = useState(false);
+  const webglPopupOpen = webglBlocked && !webglPopupDismissed;
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
@@ -144,7 +147,7 @@ export default function App() {
     aiStudioOpen ||
     patientJourneyOpen ||
     emergencyOpen ||
-    webglBlocked;
+    webglPopupOpen;
 
   // Apply Tailwind v4 `.dark` class on <html>
   useEffect(() => {
@@ -478,17 +481,42 @@ export default function App() {
           webglRetryKey={webglRetryKey}
           onWebglStatusChange={(blocked) => {
             setWebglBlocked(blocked);
-            if (!blocked) setWebglContextLost(false);
+            if (!blocked) {
+              setWebglContextLost(false);
+              setWebglPopupDismissed(false);
+            }
           }}
           onWebglContextLost={() => {
             setWebglContextLost(true);
+            setWebglPopupDismissed(false);
             setWebglBlocked(true);
           }}
           onWebglContextRestored={() => {
             setWebglContextLost(false);
+            setWebglPopupDismissed(false);
             setWebglBlocked(false);
           }}
         />
+        {webglBlocked && webglPopupDismissed && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/95 p-4 backdrop-blur-sm dark:bg-slate-950/95">
+            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
+              <p className="text-base font-bold text-slate-900 dark:text-white">
+                Mô hình 3D cần WebGL
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Trình duyệt này chưa bật WebGL. Bấm nút dưới đây để mở bản 3D đã bật sẵn — không cần
+                cài đặt gì thêm.
+              </p>
+              <button
+                type="button"
+                onClick={() => setWebglPopupDismissed(false)}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-sky-800"
+              >
+                Mở bản 3D ngay
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* ================================================================
@@ -918,9 +946,9 @@ export default function App() {
           WEBGL GUIDE POPUP — opens automatically when WebGL is unavailable
          ================================================================ */}
       <WebGLEnableModal
-        open={webglBlocked}
+        open={webglPopupOpen}
         contextLost={webglContextLost}
-        onClose={() => setWebglBlocked(false)}
+        onClose={() => setWebglPopupDismissed(true)}
         onRetry={() => {
           setWebglContextLost(false);
           setWebglRetryKey((k) => k + 1);

@@ -73,7 +73,7 @@ if (useSwiftShader) {
   expect((await canvas.count()) > 0, 'canvas 3D được tạo khi có WebGL');
 } else {
   // No WebGL: the popup guiding the visitor to enable WebGL must open by itself.
-  const webglDialog = page.getByRole('dialog', { name: /Bật WebGL để xem mô hình 3D/i });
+  const webglDialog = page.getByRole('dialog', { name: /Chỉ một bước để xem mô hình 3D/i });
   expect((await webglDialog.count()) > 0, 'popup bật WebGL tự mở khi vào trang không có WebGL');
   expect(
     (await page.getByText('Chế độ tương thích · tự động').count()) === 0,
@@ -85,12 +85,13 @@ if (useSwiftShader) {
   );
   if ((await webglDialog.count()) > 0) {
     const dialogText = await webglDialog.innerText();
-    expect(/tăng tốc đồ họa|WebGL/i.test(dialogText), 'popup có hướng dẫn bật WebGL');
-    expect(/Bật WebGL & thử lại/i.test(dialogText), 'popup có nút thử lại WebGL');
+    expect(/Mở ngay bản 3D/i.test(dialogText), 'popup có nút một-bấm mở bản 3D đã bật WebGL');
+    expect(/Hướng dẫn thủ công/i.test(dialogText), 'popup có hướng dẫn thủ công dự phòng');
     await page.screenshot({ path: `${OUT_DIR}/01-webgl-popup.png` });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     expect((await webglDialog.count()) === 0, 'Escape đóng được popup WebGL');
+    expect((await page.getByText('Mô hình 3D cần WebGL').count()) > 0, 'sau khi đóng popup vẫn có thẻ mở lại bản 3D');
   }
 }
 
