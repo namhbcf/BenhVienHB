@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @import "leaflet/dist/leaflet.css";
 
 @layer base {
@@ -10,7 +11,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
   }
 
   .font-mono {
@@ -37,8 +38,12 @@
 }
 
 .leaflet-container {
-  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
   background: #dbe6ef;
+}
+
+.dark .leaflet-container {
+  background: #0f172a;
 }
 
 .hb-block-label {

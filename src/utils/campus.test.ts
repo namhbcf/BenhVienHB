@@ -34,6 +34,13 @@ import {
   getVideoById,
   getVideosForBlock,
 } from '../data/youtubeVideos';
+import {
+  CENTRAL_HOSPITAL_PARTNERS,
+  DIGITAL_HEALTH_SYSTEMS,
+  ECOSYSTEM_PARTNERS,
+  getWeatherEffectLabel,
+  mapWeatherCodeTo3DEffect,
+} from '../data/partnersData';
 
 test('all 33 blocks exist with unique IDs and B8 is shifted left behind B3', () => {
   assert.equal(HOSPITAL_BLOCKS.length, 33);
@@ -184,4 +191,30 @@ test('official YouTube video library, guided tour stops, and checkup flow map cl
   for (const s of PATIENT_CHECKUP_STEPS) {
     assert.ok(getBlockById(s.blockId), `Checkup step ${s.step} references unknown block ${s.blockId}`);
   }
+});
+
+test('3rd/4th/5th-party partners, digital health systems, and Open-Meteo 3D weather mapping are valid', () => {
+  assert.ok(CENTRAL_HOSPITAL_PARTNERS.length >= 6);
+  for (const partner of CENTRAL_HOSPITAL_PARTNERS) {
+    assert.ok(partner.linkedBlockIds.length >= 1);
+    for (const blockId of partner.linkedBlockIds) {
+      assert.ok(getBlockById(blockId), `Partner ${partner.id} references unknown block ${blockId}`);
+    }
+  }
+
+  assert.ok(DIGITAL_HEALTH_SYSTEMS.length >= 5);
+  for (const sys of DIGITAL_HEALTH_SYSTEMS) {
+    if (sys.linkedBlockId) {
+      assert.ok(getBlockById(sys.linkedBlockId), `System ${sys.id} references unknown block ${sys.linkedBlockId}`);
+    }
+  }
+
+  assert.ok(ECOSYSTEM_PARTNERS.length >= 4);
+
+  assert.equal(mapWeatherCodeTo3DEffect(0), 'clear');
+  assert.equal(mapWeatherCodeTo3DEffect(3), 'cloudy');
+  assert.equal(mapWeatherCodeTo3DEffect(45), 'mist');
+  assert.equal(mapWeatherCodeTo3DEffect(61), 'rain');
+  assert.equal(mapWeatherCodeTo3DEffect(undefined), 'clear');
+  assert.ok(getWeatherEffectLabel('rain').length > 0);
 });

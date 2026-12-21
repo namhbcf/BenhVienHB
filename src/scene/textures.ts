@@ -696,3 +696,473 @@ export function createLiveSatelliteGroundTexture(
 
   return tex;
 }
+
+/**
+ * Procedural night emissive window mask for photorealistic hospital night illumination:
+ * warm golden patient rooms, crisp white surgical/ICU wards, and darker unlit bays.
+ */
+export function createHospitalEmissiveWindowTexture(
+  floors: number,
+  widthMeters: number,
+  seedInput: number,
+  is24hEmergency: boolean,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const bays = Math.max(2, Math.min(12, Math.round(widthMeters / 4.2)));
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = Math.max(128, Math.min(512, floors * 96));
+  const ctx = canvas.getContext('2d')!;
+  const W = canvas.width;
+  const H = canvas.height;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, W, H);
+
+  let seed = Math.abs(Math.floor(seedInput * 9973)) + 137;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const floorPx = H / Math.max(1, floors);
+  const bayPx = W / bays;
+
+  for (let f = 0; f < floors; f++) {
+    const yTop = f * floorPx;
+    const isGround = f === floors - 1;
+    const winTop = yTop + floorPx * 0.22;
+    const winH = floorPx * (isGround ? 0.56 : 0.48);
+
+    for (let b = 0; b < bays; b++) {
+      const r = rand();
+      const litThreshold = is24hEmergency ? 0.88 : isGround ? 0.72 : 0.56;
+      if (r > litThreshold) continue;
+
+      const bx = b * bayPx;
+      const padX = Math.max(5, bayPx * 0.12);
+      const wx = bx + padX + 2;
+      const ww = bayPx - padX * 2 - 4;
+
+      const warm = rand() > 0.38;
+      const grad = ctx.createLinearGradient(wx, winTop, wx, winTop + winH);
+      if (warm) {
+        grad.addColorStop(0, '#fef08a');
+        grad.addColorStop(0.6, '#fcd34d');
+        grad.addColorStop(1, '#d97706');
+      } else {
+        grad.addColorStop(0, '#e0f2fe');
+        grad.addColorStop(0.65, '#bae6fd');
+        grad.addColorStop(1, '#38bdf8');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(wx, winTop + 2, ww, winH - 4);
+
+      // Subtle dark mullion cross lines so windows stay crisp at night
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx + ww / 3 - 1, winTop + 2, 2, winH - 4);
+      ctx.fillRect(wx + (2 * ww) / 3 - 1, winTop + 2, 2, winH - 4);
+    }
+  }
+
+  return configureColorTexture(canvas, anisotropy);
+}
+
+/**
+ * Procedural PBR facade bump map giving recessed window reveals and horizontal concrete slab relief.
+ */
+export function createHospitalBumpTexture(
+  floors: number,
+  widthMeters: number,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const bays = Math.max(2, Math.min(12, Math.round(widthMeters / 4.2)));
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = Math.max(64, Math.min(256, floors * 48));
+  const ctx = canvas.getContext('2d')!;
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Mid-height wall stucco
+  ctx.fillStyle = '#c8c8c8';
+  ctx.fillRect(0, 0, W, H);
+
+  const floorPx = H / Math.max(1, floors);
+  const bayPx = W / bays;
+
+  for (let f = 0; f < floors; f++) {
+    const yTop = f * floorPx;
+    const isGround = f === floors - 1;
+    // Raised concrete slab edge
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, yTop, W, Math.max(2, floorPx * 0.1));
+
+    // Recessed window opening
+    const winTop = yTop + floorPx * 0.22;
+    const winH = floorPx * (isGround ? 0.56 : 0.48);
+    ctx.fillStyle = '#404040';
+    for (let b = 0; b < bays; b++) {
+      const bx = b * bayPx;
+      const padX = Math.max(3, bayPx * 0.12);
+      ctx.fillRect(bx + padX, winTop, bayPx - padX * 2, winH);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Soft Ambient Occlusion contact shadow apron placed directly under hospital buildings.
+ */
+export function createContactShadowTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  const grad = ctx.createRadialGradient(128, 128, 42, 128, 128, 126);
+  grad.addColorStop(0, 'rgba(15, 23, 42, 0.46)');
+  grad.addColorStop(0.65, 'rgba(15, 23, 42, 0.24)');
+  grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Glowing Emergency canopy lightbox ("CẤP CỨU 24/7 · EMERGENCY") mounted on Nhà B4.
+ */
+export function createEmergencySignTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#b91c1c';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#fef2f2';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, 500, 116);
+
+  // Medical cross icon on left
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(42, 26, 20, 76);
+  ctx.fillRect(14, 54, 76, 20);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 44px "Be Vietnam Pro", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('CẤP CỨU 24/7', 112, 48);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '700 22px "JetBrains Mono", monospace';
+  ctx.fillText('EMERGENCY · 0353.919.595', 112, 92);
+
+  return configureColorTexture(canvas, anisotropy);
+}
+
+/**
+ * High-resolution architectural open-roof floorplan cutaway texture for exposed hospital top floors.
+ * Renders crisp terrazzo corridors, clinical ward/exam rooms, hospital beds, elevator/stair cores,
+ * and subtle architectural block designation.
+ */
+export function createOpenRoofInteriorTexture(
+  code: string,
+  floors: number,
+  widthMeters: number,
+  depthMeters: number,
+  category: string,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const aspect = Math.max(0.5, Math.min(3.5, widthMeters / Math.max(4, depthMeters)));
+  const W = aspect >= 1 ? 512 : Math.round(512 * aspect);
+  const H = aspect >= 1 ? Math.round(512 / aspect) : 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(192, W);
+  canvas.height = Math.max(192, H);
+  const ctx = canvas.getContext('2d')!;
+  const cw = canvas.width;
+  const ch = canvas.height;
+
+  // Clean porcelain floor slab base
+  const floorBase =
+    category === 'clinical'
+      ? '#eef4f8'
+      : category === 'admin'
+        ? '#f4f2ec'
+        : category === 'service'
+          ? '#f1f5f9'
+          : '#e9eef2';
+  ctx.fillStyle = floorBase;
+  ctx.fillRect(0, 0, cw, ch);
+
+  // Subtle architectural tile grid
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.lineWidth = 1;
+  const step = 16;
+  for (let x = step; x < cw; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, ch);
+    ctx.stroke();
+  }
+  for (let y = step; y < ch; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(cw, y);
+    ctx.stroke();
+  }
+
+  const pad = Math.max(10, Math.round(Math.min(cw, ch) * 0.06));
+  const innerW = cw - pad * 2;
+  const innerH = ch - pad * 2;
+
+  // Outer architectural structural wall line
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = Math.max(4, Math.round(Math.min(cw, ch) * 0.025));
+  ctx.strokeRect(pad, pad, innerW, innerH);
+
+  // Central corridor running along the longer axis
+  const horizontal = cw >= ch;
+  const roomsAlong = Math.max(2, Math.min(8, Math.round((horizontal ? widthMeters : depthMeters) / 6.2)));
+  const corrRatio = 0.24;
+
+  if (horizontal) {
+    const corrH = innerH * corrRatio;
+    const corrY = pad + (innerH - corrH) / 2;
+    const roomH = (innerH - corrH) / 2;
+    const roomW = innerW / roomsAlong;
+
+    // Warm terrazzo corridor strip
+    ctx.fillStyle = '#dde7f0';
+    ctx.fillRect(pad + 2, corrY, innerW - 4, corrH);
+
+    // Corridor partition walls with doorway openings
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(pad, corrY);
+    ctx.lineTo(pad + innerW, corrY);
+    ctx.moveTo(pad, corrY + corrH);
+    ctx.lineTo(pad + innerW, corrY + corrH);
+    ctx.stroke();
+
+    // Room divider walls & interior furniture (beds / desks / cores)
+    for (let i = 0; i < roomsAlong; i++) {
+      const rx = pad + i * roomW;
+      if (i > 0) {
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(rx, pad);
+        ctx.lineTo(rx, corrY);
+        ctx.moveTo(rx, corrY + corrH);
+        ctx.lineTo(rx, pad + innerH);
+        ctx.stroke();
+      }
+
+      // Elevator & stair core in center bay for multi-story blocks
+      const isCore = floors >= 2 && i === Math.floor(roomsAlong / 2);
+      if (isCore) {
+        // Stairwell + elevator hatch on top bay
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(rx + 4, pad + 4, roomW - 8, roomH - 8);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        for (let s = 0; s < 5; s++) {
+          const sx = rx + 6 + (s / 5) * (roomW * 0.45);
+          ctx.beginPath();
+          ctx.moveTo(sx, pad + 6);
+          ctx.lineTo(sx, pad + roomH - 6);
+          ctx.stroke();
+        }
+        // Elevator X-box
+        const ex = rx + roomW * 0.54;
+        const ew = roomW * 0.38;
+        ctx.strokeRect(ex, pad + 6, ew, roomH - 12);
+        ctx.beginPath();
+        ctx.moveTo(ex, pad + 6);
+        ctx.lineTo(ex + ew, pad + roomH - 6);
+        ctx.moveTo(ex + ew, pad + 6);
+        ctx.lineTo(ex, pad + roomH - 6);
+        ctx.stroke();
+
+        // Nurse station counter on opposite bottom bay
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(rx + 8, corrY + corrH + 6, roomW - 16, Math.max(6, roomH * 0.24));
+      } else if (category === 'clinical') {
+        // Clinical patient beds / surgical beds in top & bottom rooms
+        const drawBed = (bx: number, by: number, bw: number, bh: number, accent: string) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = accent;
+          ctx.fillRect(bx + 1, by + bh * 0.34, bw - 2, bh * 0.62);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, bw, bh);
+        };
+        const bedAccent = code === 'B3' || code === 'B4' ? '#10b981' : '#38bdf8';
+        const bw = Math.min(18, Math.max(8, roomW * 0.28));
+        const bh = Math.min(26, Math.max(12, roomH * 0.56));
+        if (roomW > 26 && roomH > 18) {
+          drawBed(rx + roomW * 0.16, pad + 6, bw, bh, bedAccent);
+          drawBed(rx + roomW * 0.56, pad + 6, bw, bh, bedAccent);
+          drawBed(rx + roomW * 0.16, corrY + corrH + roomH - bh - 6, bw, bh, bedAccent);
+          drawBed(rx + roomW * 0.56, corrY + corrH + roomH - bh - 6, bw, bh, bedAccent);
+        }
+      } else {
+        // Admin/Service desks & tables
+        ctx.fillStyle = '#94a3b8';
+        if (roomW > 22 && roomH > 16) {
+          ctx.fillRect(rx + roomW * 0.24, pad + roomH * 0.28, roomW * 0.52, roomH * 0.38);
+          ctx.fillRect(rx + roomW * 0.24, corrY + corrH + roomH * 0.32, roomW * 0.52, roomH * 0.38);
+        }
+      }
+    }
+  } else {
+    // Vertical spine layout (for blocks deeper than wide)
+    const corrW = innerW * corrRatio;
+    const corrX = pad + (innerW - corrW) / 2;
+    const roomW = (innerW - corrW) / 2;
+    const roomH = innerH / roomsAlong;
+
+    ctx.fillStyle = '#dde7f0';
+    ctx.fillRect(corrX, pad + 2, corrW, innerH - 4);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(corrX, pad);
+    ctx.lineTo(corrX, pad + innerH);
+    ctx.moveTo(corrX + corrW, pad);
+    ctx.lineTo(corrX + corrW, pad + innerH);
+    ctx.stroke();
+
+    for (let i = 1; i < roomsAlong; i++) {
+      const ry = pad + i * roomH;
+      ctx.beginPath();
+      ctx.moveTo(pad, ry);
+      ctx.lineTo(corrX, ry);
+      ctx.moveTo(corrX + corrW, ry);
+      ctx.lineTo(pad + innerW, ry);
+      ctx.stroke();
+    }
+    for (let i = 0; i < roomsAlong; i++) {
+      const ry = pad + i * roomH;
+      if (roomW > 18 && roomH > 18) {
+        ctx.fillStyle = category === 'clinical' ? '#38bdf8' : '#94a3b8';
+        ctx.fillRect(pad + 6, ry + roomH * 0.28, roomW * 0.58, roomH * 0.42);
+        ctx.fillRect(corrX + corrW + roomW * 0.28, ry + roomH * 0.28, roomW * 0.58, roomH * 0.42);
+      }
+    }
+  }
+
+  // Subtle architectural centered code badge directly on corridor floor
+  const badgeW = Math.min(cw * 0.44, 118);
+  const badgeH = Math.min(ch * 0.34, 48);
+  const bx = (cw - badgeW) / 2;
+  const by = (ch - badgeH) / 2;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, badgeW, badgeH, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.round(badgeH * 0.52)}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(code, cw / 2, ch / 2 - (floors >= 2 ? badgeH * 0.1 : 0));
+
+  if (floors >= 2) {
+    ctx.fillStyle = '#7dd3fc';
+    ctx.font = `700 ${Math.max(10, Math.round(badgeH * 0.24))}px "Be Vietnam Pro", sans-serif`;
+    ctx.fillText(`TẦNG ${floors} · MỞ MÁI`, cw / 2, ch / 2 + badgeH * 0.28);
+  }
+
+  return configureColorTexture(canvas, anisotropy);
+}
+
+/**
+ * Clean architectural valley terrain texture replacing satellite drape with crisp urban park grain.
+ */
+export function createArchitecturalTerrainTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#cddcc6';
+  ctx.fillRect(0, 0, 512, 512);
+
+  let seed = 4242;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 4200; i++) {
+    const x = Math.floor(rand() * 512);
+    const y = Math.floor(rand() * 512);
+    const sz = 2 + Math.floor(rand() * 4);
+    ctx.fillStyle =
+      rand() > 0.5 ? 'rgba(255, 255, 255, 0.11)' : 'rgba(71, 114, 78, 0.08)';
+    ctx.fillRect(x, y, sz, sz);
+  }
+
+  // Subtle architectural survey grid lines
+  ctx.strokeStyle = 'rgba(100, 116, 139, 0.07)';
+  ctx.lineWidth = 1;
+  for (let p = 0; p < 512; p += 64) {
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, 512);
+    ctx.moveTo(0, p);
+    ctx.lineTo(512, p);
+    ctx.stroke();
+  }
+
+  const tex = configureColorTexture(canvas, anisotropy, true);
+  tex.repeat.set(22, 22);
+  return tex;
+}
+
+/**
+ * Lush manicured hospital garden lawn texture with organic grass blade variation.
+ */
+export function createLushGrassTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#74b868';
+  ctx.fillRect(0, 0, 256, 256);
+
+  let seed = 8899;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 3000; i++) {
+    const x = Math.floor(rand() * 256);
+    const y = Math.floor(rand() * 256);
+    ctx.fillStyle =
+      rand() > 0.48 ? 'rgba(134, 239, 172, 0.16)' : 'rgba(22, 101, 52, 0.15)';
+    ctx.fillRect(x, y, 2, 3);
+  }
+
+  const tex = configureColorTexture(canvas, anisotropy, true);
+  tex.repeat.set(6, 6);
+  return tex;
+}
+
+

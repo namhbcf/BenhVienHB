@@ -96,26 +96,26 @@ export function EntranceRoutePanel({
   return (
     <aside
       aria-label="Bảng dẫn đường vào từ bản đồ"
-      className="fixed top-20 right-4 z-[850] flex max-h-[calc(100vh-148px)] w-[356px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white/95 shadow-xl"
+      className="fixed top-20 right-3.5 sm:right-4 z-[850] flex max-h-[calc(100vh-148px)] w-[356px] max-w-[calc(100vw-28px)] flex-col overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-2xl"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+      <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Navigation className="h-4 w-4 text-sky-700 shrink-0" />
-            <h2 className="text-sm font-bold text-slate-900 truncate">
+            <Navigation className="h-4 w-4 text-sky-700 dark:text-sky-400 shrink-0" />
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
               Dẫn đường vào chuẩn từ Bản đồ
             </h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            OSRM + Nominatim thực tế bắn thẳng vào cổng & sảnh 3D
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            OSRM + Nominatim thực tế · Đường dẫn phát sáng 3D
           </p>
         </div>
         <button
           type="button"
           aria-label="Đóng bảng dẫn đường"
           onClick={onClose}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
         >
           <X className="h-4 w-4" />
         </button>
@@ -126,7 +126,7 @@ export function EntranceRoutePanel({
         {/* 1. Starting approach direction + real Nominatim address search */}
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-700">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
               1. Điểm xuất phát thực tế
             </span>
             <button
@@ -135,7 +135,7 @@ export function EntranceRoutePanel({
               className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                 pickingOrigin
                   ? 'bg-sky-700 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               <Crosshair className="h-3.5 w-3.5" />
@@ -158,20 +158,20 @@ export function EntranceRoutePanel({
                   }
                 }}
                 placeholder="Tìm địa chỉ (VD: Bến xe, Chợ Phương Lâm...)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-sky-600 focus:bg-white dark:focus:bg-slate-800 focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={searchingAddr}
-              className="rounded-xl bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-xl bg-slate-900 dark:bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-sky-700 disabled:opacity-50"
             >
               {searchingAddr ? '...' : 'Tìm'}
             </button>
           </form>
 
           {addrResults.length > 0 && (
-            <div className="mb-2 rounded-xl border border-sky-200 bg-sky-50/70 p-1.5 space-y-1">
+            <div className="mb-2 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/75 dark:bg-sky-950/60 p-1.5 space-y-1">
               {addrResults.map((item) => (
                 <button
                   key={item.id}
@@ -181,17 +181,17 @@ export function EntranceRoutePanel({
                     setAddressQuery(item.shortName);
                     setAddrResults([]);
                   }}
-                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white transition-colors"
+                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white dark:hover:bg-slate-800 transition-colors"
                 >
-                  <div className="font-semibold text-slate-900 truncate">{item.shortName}</div>
-                  <div className="text-[11px] text-slate-500 truncate">{item.displayName}</div>
+                  <div className="font-semibold text-slate-900 dark:text-white truncate">{item.shortName}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.displayName}</div>
                 </button>
               ))}
             </div>
           )}
           {addrEmpty && (
-            <p className="mb-2 text-[11px] text-amber-700">
-              Không tìm thấy địa chỉ này trên OSM — thử tên đường gần TP. Hòa Bình hoặc nhấn "Chấm trên bản đồ".
+            <p className="mb-2 text-[11px] text-amber-700 dark:text-amber-400">
+              Không tìm thấy địa chỉ này trên OSM — thử tên đường gần TP. Hòa Bình hoặc nhấn &ldquo;Chấm trên bản đồ&rdquo;.
             </p>
           )}
 
@@ -205,14 +205,14 @@ export function EntranceRoutePanel({
                   onClick={() => onSelectOrigin(o.id)}
                   className={`rounded-xl border px-2.5 py-2 text-left transition-colors ${
                     active
-                      ? 'border-sky-700 bg-sky-50 text-sky-950'
-                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-sky-600 bg-sky-50/90 dark:bg-sky-950/70 text-sky-950 dark:text-sky-200'
+                      : 'border-slate-200/90 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
                   <div className="text-xs font-semibold leading-tight truncate">
                     {o.shortName}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                  <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {o.id === 'cau_huu_nghi'
                       ? 'Hướng Hà Nội · QL6'
                       : o.id === 'cau_hoa_binh'
@@ -242,8 +242,8 @@ export function EntranceRoutePanel({
               onClick={() => onSelectTravelMode(id)}
               className={`flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-semibold transition-colors ${
                 travelMode === id
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-slate-900 dark:border-sky-600 bg-slate-900 dark:bg-sky-600 text-white'
+                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -254,7 +254,7 @@ export function EntranceRoutePanel({
 
         {/* 2. Entrance Gate selection */}
         <div>
-          <span className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
             2. Cổng vào (Mặt tiền Đường Cù Chính Lan)
           </span>
           <div className="grid grid-cols-2 gap-1.5">
@@ -263,8 +263,8 @@ export function EntranceRoutePanel({
               onClick={() => onSelectGate('auto')}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 gateSelection === 'auto'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Tự động chuẩn làn
@@ -275,7 +275,7 @@ export function EntranceRoutePanel({
               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 gateSelection === 'gate1'
                   ? 'bg-red-600 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Cổng 1 · Ô tô/Cấp cứu
@@ -286,7 +286,7 @@ export function EntranceRoutePanel({
               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 gateSelection === 'gate2'
                   ? 'bg-sky-700 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Cổng 2 · Xe máy KH
@@ -296,8 +296,8 @@ export function EntranceRoutePanel({
               onClick={() => onSelectGate('gate_rear')}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 gateSelection === 'gate_rear'
-                  ? 'bg-slate-800 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  ? 'bg-slate-800 dark:bg-slate-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               Cổng sau · Vành đai
@@ -309,7 +309,7 @@ export function EntranceRoutePanel({
         <div>
           <label
             htmlFor="route-dest-select"
-            className="block text-xs font-semibold text-slate-700 mb-1.5"
+            className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
           >
             3. Khối nhà đích trong khuôn viên (33 khối)
           </label>
@@ -317,7 +317,7 @@ export function EntranceRoutePanel({
             id="route-dest-select"
             value={destinationBlockId}
             onChange={(e) => onSelectDestination(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
           >
             {HOSPITAL_BLOCKS.map((b) => (
               <option key={b.id} value={b.id}>
@@ -337,7 +337,7 @@ export function EntranceRoutePanel({
                   className={`rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-red-600 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                 >
                   {id}
@@ -349,29 +349,29 @@ export function EntranceRoutePanel({
 
         {/* 4. Route Summary & 3D Drive-in Simulation */}
         {route && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/65 p-3 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <div>
-                <div className="text-base font-bold text-slate-900 tabular-nums">
+                <div className="text-base font-bold text-slate-900 dark:text-white tabular-nums">
                   {route.estimatedMinutes} phút{' '}
-                  <span className="text-xs font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                     ({formatDist(route.totalDistanceMeters)})
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-600">
+                <div className="text-[11px] text-slate-600 dark:text-slate-300">
                   Vào qua{' '}
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {HOSPITAL_GATES[route.gateId].shortName}
                   </span>{' '}
                   · Nội viện {formatDist(route.internalDistanceMeters)}
                 </div>
               </div>
               {loadingOsrm ? (
-                <span className="text-[11px] font-medium text-sky-700">
+                <span className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
                   Đồng bộ OSRM...
                 </span>
               ) : route.usedLiveOsrm ? (
-                <span className="text-[11px] font-semibold text-emerald-700">
+                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                   OSRM thực tế
                 </span>
               ) : null}
@@ -400,7 +400,7 @@ export function EntranceRoutePanel({
             </button>
 
             {/* Step-by-step entrance directions */}
-            <ol className="space-y-2 pt-1 border-t border-slate-200">
+            <ol className="space-y-2 pt-1 border-t border-slate-200/80 dark:border-slate-800">
               {route.steps.map((step, idx) => (
                 <li key={idx} className="flex items-start gap-2 text-xs">
                   <span
@@ -409,15 +409,15 @@ export function EntranceRoutePanel({
                         ? 'bg-sky-700'
                         : step.phase === 'gate'
                           ? 'bg-red-600'
-                          : 'bg-slate-700'
+                          : 'bg-slate-700 dark:bg-slate-600'
                     }`}
                   >
                     {idx + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-slate-800 leading-snug">{step.instruction}</div>
+                    <div className="text-slate-800 dark:text-slate-200 leading-snug">{step.instruction}</div>
                     {step.distanceMeters > 0 && (
-                      <div className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
+                      <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                         {formatDist(step.distanceMeters)}
                       </div>
                     )}
@@ -427,21 +427,21 @@ export function EntranceRoutePanel({
             </ol>
 
             {/* Color legend */}
-            <div className="flex items-center gap-4 pt-1.5 border-t border-slate-200 text-[11px] text-slate-600">
+            <div className="flex items-center gap-4 pt-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2 w-4 rounded-sm bg-sky-600" />
+                <span className="inline-block h-2 w-4 rounded-sm bg-sky-500" />
                 Đường phố ngoài
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2 w-4 rounded-sm bg-red-600" />
+                <span className="inline-block h-2 w-4 rounded-sm bg-rose-500" />
                 Lối vào cổng & nội viện
               </span>
             </div>
           </div>
         )}
 
-        {/* Quick Reference to real GPS coordinates */}
-        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+        {/* Quick Reference to real GPS coordinates & direct Google Maps Directions */}
+        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
           <span className="flex items-center gap-1 font-mono">
             <Compass className="h-3.5 w-3.5 text-slate-400" />
             {CAMPUS_GEO_ORIGIN.lat.toFixed(5)}°N, {CAMPUS_GEO_ORIGIN.lng.toFixed(5)}°E
@@ -451,17 +451,17 @@ export function EntranceRoutePanel({
               href={`https://www.openstreetmap.org/way/${HOSPITAL_PROFILE_2026.osmWayId}`}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-slate-600 hover:underline"
+              className="font-semibold text-slate-600 dark:text-slate-300 hover:underline"
             >
               OSM
             </a>
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${CAMPUS_GEO_ORIGIN.lat},${CAMPUS_GEO_ORIGIN.lng}`}
+              href={`https://www.google.com/maps/dir/?api=1&destination=${CAMPUS_GEO_ORIGIN.lat},${CAMPUS_GEO_ORIGIN.lng}`}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-sky-700 hover:underline"
+              className="font-semibold text-sky-700 dark:text-sky-400 hover:underline"
             >
-              Google Maps
+              Google Maps → Cổng 1
             </a>
           </div>
         </div>

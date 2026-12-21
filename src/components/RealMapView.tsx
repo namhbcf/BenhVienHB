@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
   Crosshair,
+  ExternalLink,
   Layers,
   Map as MapIcon,
   Minus,
@@ -37,6 +38,8 @@ interface RealMapViewProps {
   onPickOriginLatLng: (lat: number, lng: number) => void;
   osmPois?: RealOsmPoi[];
   compact?: boolean;
+  syncedCenter?: { lat: number; lng: number } | null;
+  onMapCenterChange?: (lat: number, lng: number) => void;
 }
 
 export function RealMapView({
@@ -49,6 +52,8 @@ export function RealMapView({
   onPickOriginLatLng,
   osmPois = [],
   compact = false,
+  syncedCenter = null,
+  onMapCenterChange,
 }: RealMapViewProps) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -57,6 +62,7 @@ export function RealMapView({
   const gatesLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const osmPoisLayerRef = useRef<L.LayerGroup | null>(null);
+  const isProgrammaticMoveRef = useRef(false);
 
   const [baseMode, setBaseMode] = useState<BaseLayerMode>('satellite');
   const [show33Blocks, setShow33Blocks] = useState(true);
@@ -70,6 +76,8 @@ export function RealMapView({
   pickingOriginRef.current = pickingOrigin;
   const onPickOriginRef = useRef(onPickOriginLatLng);
   onPickOriginRef.current = onPickOriginLatLng;
+  const onMapCenterChangeRef = useRef(onMapCenterChange);
+  onMapCenterChangeRef.current = onMapCenterChange;
 
   // Mount Leaflet map once
   useEffect(() => {
@@ -168,6 +176,12 @@ export function RealMapView({
       }
     });
 
+    map.on('dragend', () => {
+      if (isProgrammaticMoveRef.current) return;
+      const c = map.getCenter();
+      onMapCenterChangeRef.current?.(c.lat, c.lng);
+    });
+
     const resizeObserver = new ResizeObserver(() => {
       map.invalidateSize();
     });
@@ -180,6 +194,21 @@ export function RealMapView({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sync map viewport smoothly when 3D camera pans in Split View
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !syncedCenter) return;
+    const cur = map.getCenter();
+    const dLat = Math.abs(cur.lat - syncedCenter.lat);
+    const dLng = Math.abs(cur.lng - syncedCenter.lng);
+    if (dLat < 0.00018 && dLng < 0.00018) return;
+    isProgrammaticMoveRef.current = true;
+    map.panTo([syncedCenter.lat, syncedCenter.lng], { animate: true, duration: 0.35 });
+    window.setTimeout(() => {
+      isProgrammaticMoveRef.current = false;
+    }, 400);
+  }, [syncedCenter]);
 
   // Switch basemap cleanly
   useEffect(() => {
@@ -430,15 +459,15 @@ export function RealMapView({
         </div>
       )}
 
-      {/* Bottom map toolbar */}
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[500] flex items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 p-1.5 shadow-lg max-w-[96%]">
+      {/* Bottom map toolbar (Glassmorphism Light/Dark) */}
+      <div className="hb-scroll absolute bottom-4 left-1/2 -translate-x-1/2 z-[500] flex items-center gap-1 overflow-x-auto rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl p-1.5 shadow-xl max-w-[96%]">
         <button
           type="button"
           onClick={() => setBaseMode('satellite')}
           className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
             baseMode === 'satellite'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:bg-slate-100'
+              ? 'bg-slate-900 dark:bg-sky-600 text-white'
+              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <Satellite className="w-3.5 h-3.5" />
@@ -449,8 +478,8 @@ export function RealMapView({
           onClick={() => setBaseMode('street')}
           className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
             baseMode === 'street'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:bg-slate-100'
+              ? 'bg-slate-900 dark:bg-sky-600 text-white'
+              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <MapIcon className="w-3.5 h-3.5" />
@@ -461,15 +490,15 @@ export function RealMapView({
           onClick={() => setBaseMode('topo')}
           className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
             baseMode === 'topo'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-700 hover:bg-slate-100'
+              ? 'bg-slate-900 dark:bg-sky-600 text-white'
+              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <Mountain className="w-3.5 h-3.5" />
           Địa hình
         </button>
 
-        <div className="h-5 w-px bg-slate-200 mx-0.5" />
+        <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5 shrink-0" />
 
         <button
           type="button"
@@ -477,7 +506,7 @@ export function RealMapView({
           className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
             show33Blocks
               ? 'bg-sky-700 text-white'
-              : 'text-slate-700 hover:bg-slate-100'
+              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
@@ -491,7 +520,7 @@ export function RealMapView({
             className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
               showOsmPois
                 ? 'bg-emerald-700 text-white'
-                : 'text-slate-700 hover:bg-slate-100'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             OSM quanh viện
@@ -501,20 +530,33 @@ export function RealMapView({
         <button
           type="button"
           onClick={handleRecenter}
-          title="Về tâm Bệnh viện Đa khoa Tỉnh Hòa Bình"
-          className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+          title="Về tâm Bệnh viện Đa khoa Hòa Bình"
+          className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
         >
-          <Crosshair className="w-3.5 h-3.5 text-sky-700" />
+          <Crosshair className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
           {!compact && <span>Bệnh viện</span>}
         </button>
 
-        <div className="h-5 w-px bg-slate-200 mx-0.5" />
+        {!compact && (
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${CAMPUS_GEO_ORIGIN.lat},${CAMPUS_GEO_ORIGIN.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            title="Mở chỉ đường Google Maps tới Cổng 1 Đường Cù Chính Lan"
+            className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            Google Maps
+          </a>
+        )}
+
+        <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5 shrink-0" />
 
         <button
           type="button"
           aria-label="Phóng to bản đồ"
           onClick={() => mapRef.current?.zoomIn()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -522,7 +564,7 @@ export function RealMapView({
           type="button"
           aria-label="Thu nhỏ bản đồ"
           onClick={() => mapRef.current?.zoomOut()}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <Minus className="w-3.5 h-3.5" />
         </button>

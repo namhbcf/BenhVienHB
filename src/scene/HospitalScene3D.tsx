@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 import {
   CAMERA_PRESETS,
   HOSPITAL_BLOCKS,
@@ -9,50 +10,69 @@ import {
   SKYBRIDGES,
   type HospitalBlock,
 } from '../data/hospitalData';
+import type { Weather3DEffect } from '../data/partnersData';
 import {
   REAL_SURROUNDING_BUILDINGS,
   REAL_SURROUNDING_ROADS,
 } from '../data/realOsmContext';
-import { CAMPUS_GEO_ORIGIN } from '../utils/geoProjection';
-import { getLocalCoordsForTileCorners } from '../services/realWorldData';
+import {
+  latLngToLocal,
+  localToLatLng,
+} from '../utils/geoProjection';
 import type { CombinedEntranceRoute } from '../utils/campusRouting';
 import {
+  createArchitecturalTerrainTexture,
   createAsphaltTexture,
+  createContactShadowTexture,
+  createEmergencySignTexture,
   createFacadeHeaderSignTexture,
   createGateArchTexture,
   createGateTurnArrowsTexture,
+  createHospitalBumpTexture,
+  createHospitalEmissiveWindowTexture,
   createHospitalFacadeTexture,
   createHospitalHeroBannerTexture,
-  createLiveSatelliteGroundTexture,
+  createLushGrassTexture,
+  createOpenRoofInteriorTexture,
   createRoadMarkingTexture,
-  createRoofCodeTexture,
   createRouteChevronTexture,
   createSkyDomeTexture,
   createStarPlazaTexture,
-  createTerracottaRoofTexture,
   createVerticalEdgeSignTexture,
 } from './textures';
 
 export interface HospitalScene3DHandle {
   flyToPreset: (presetId: string) => void;
   focusBlock: (blockId: string) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetNorth: () => void;
+  syncToLatLng: (lat: number, lng: number) => void;
   captureScreenshot: () => string | null;
+  getCanvasElement: () => HTMLCanvasElement | null;
+  startCinemaFlyover: (durationMs?: number) => void;
+  stopCinemaFlyover: () => void;
 }
 
 export type LightingMode3D = 'day' | 'golden' | 'night';
+
+export interface CameraSyncInfo {
+  lat: number;
+  lng: number;
+  bearingDeg: number;
+  distance: number;
+}
 
 interface HospitalScene3DProps {
   selectedBlockId: string | null;
   onSelectBlock: (blockId: string | null) => void;
   activeRoute: CombinedEntranceRoute | null;
   showGreenery: boolean;
-  showRoofCutaway: boolean;
-  showRoofLabels: boolean;
-  showSatelliteGround: boolean;
   lightingMode: LightingMode3D;
+  weatherEffect: Weather3DEffect;
   driveAlongRoute: boolean;
   onDriveFinished?: () => void;
-  onSatelliteStatus?: (live: boolean) => void;
+  onCameraChange?: (info: CameraSyncInfo) => void;
 }
 
 const _camTargetPos = new THREE.Vector3();
@@ -60,6 +80,8 @@ const _camTargetLook = new THREE.Vector3();
 const _scratchVec = new THREE.Vector3();
 const _scratchNext = new THREE.Vector3();
 const _scratchDir = new THREE.Vector3();
+const _dummyObj = new THREE.Object3D();
+const _tempColor = new THREE.Color();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -74,45 +96,6 @@ function detectSoftwareWebGL(): boolean {
   } catch {
     return true;
   }
-}
-
-/**
- * Create a sloped 4-sided hipped roof geometry matching Vietnamese provincial hospital roofs.
- */
-function createHippedRoofGeometry(w: number, d: number, h: number): THREE.BufferGeometry {
-  const hw = w / 2 + 0.75;
-  const hd = d / 2 + 0.75;
-  const ridgeHalfW = Math.max(0.4, hw - hd * 0.65);
-
-  const positions = new Float32Array([
-    // Bottom perimeter: 0:(-hw,0,hd), 1:(hw,0,hd), 2:(hw,0,-hd), 3:(-hw,0,-hd)
-    // Ridge: 4:(-ridgeHalfW,h,0), 5:(ridgeHalfW,h,0)
-    // Front (+Z) slope
-    -hw, 0, hd,  hw, 0, hd,  ridgeHalfW, h, 0,
-    -hw, 0, hd,  ridgeHalfW, h, 0,  -ridgeHalfW, h, 0,
-    // Back (-Z) slope
-    hw, 0, -hd,  -hw, 0, -hd,  -ridgeHalfW, h, 0,
-    hw, 0, -hd,  -ridgeHalfW, h, 0,  ridgeHalfW, h, 0,
-    // Right (+X) hip
-    hw, 0, hd,  hw, 0, -hd,  ridgeHalfW, h, 0,
-    // Left (-X) hip
-    -hw, 0, -hd,  -hw, 0, hd,  -ridgeHalfW, h, 0,
-  ]);
-
-  const uvs = new Float32Array([
-    0, 0, 1, 0, 0.85, 1,
-    0, 0, 0.85, 1, 0.15, 1,
-    0, 0, 1, 0, 0.85, 1,
-    0, 0, 0.85, 1, 0.15, 1,
-    0, 0, 1, 0, 0.5, 1,
-    0, 0, 1, 0, 0.5, 1,
-  ]);
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.computeVertexNormals();
-  return geo;
 }
 
 /**
@@ -197,61 +180,61 @@ function createAmbulanceMesh(): THREE.Group {
   return group;
 }
 
-/**
- * Create a multi-tiered broadleaf tree or palm tree (composite 3-5 part mesh, grounded at y=0).
- */
-function createBroadleafTree(scale = 1, tint = 0): THREE.Group {
-  const g = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.9 });
-  const leafColor = new THREE.Color(0x2f8f46).offsetHSL(tint * 0.03, 0, tint * 0.05);
-  const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.78 });
-  const leafHighlightMat = new THREE.MeshStandardMaterial({
-    color: leafColor.clone().offsetHSL(0.015, 0.04, 0.08),
-    roughness: 0.72,
-  });
-
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 2.4, 7), trunkMat);
-  trunk.position.y = 1.2;
-  g.add(trunk);
-
-  const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 1), leafMat);
-  crown1.position.set(0, 3.3, 0);
-  crown1.scale.set(1.05, 0.88, 1.05);
-  g.add(crown1);
-
-  const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 1), leafHighlightMat);
-  crown2.position.set(0.6, 4.1, 0.4);
-  g.add(crown2);
-
-  const crown3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 1), leafMat);
-  crown3.position.set(-0.65, 3.8, -0.35);
-  g.add(crown3);
-
-  g.scale.setScalar(scale);
-  return g;
-}
-
 function createPalmTree(scale = 1): THREE.Group {
   const g = new THREE.Group();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c42, roughness: 0.88 });
-  const frondMat = new THREE.MeshStandardMaterial({
-    color: 0x368c44,
-    roughness: 0.72,
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x82654a, roughness: 0.9 });
+  const crownShaftMat = new THREE.MeshStandardMaterial({ color: 0x2f7d3a, roughness: 0.65 });
+  const frondUpperMat = new THREE.MeshStandardMaterial({
+    color: 0x229944,
+    roughness: 0.68,
+    side: THREE.DoubleSide,
+  });
+  const frondLowerMat = new THREE.MeshStandardMaterial({
+    color: 0x166534,
+    roughness: 0.74,
     side: THREE.DoubleSide,
   });
 
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 5.2, 7), trunkMat);
-  trunk.position.y = 2.6;
-  g.add(trunk);
+  // Ringed royal palm trunk + emerald crownshaft
+  const lowerTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 4.4, 8), trunkMat);
+  lowerTrunk.position.y = 2.2;
+  g.add(lowerTrunk);
 
-  const frondGeo = new THREE.ConeGeometry(0.55, 3.2, 4);
-  frondGeo.translate(0, 1.6, 0);
-  for (let i = 0; i < 6; i++) {
-    const frond = new THREE.Mesh(frondGeo, frondMat);
-    frond.position.y = 5.1;
-    frond.rotation.y = (i * Math.PI * 2) / 6;
-    frond.rotation.z = 1.15;
-    g.add(frond);
+  const crownShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 1.35, 8), crownShaftMat);
+  crownShaft.position.y = 5.05;
+  g.add(crownShaft);
+
+  // Two lush tiers of arching multi-segment palm fronds (12 fronds total!)
+  const frondBaseGeo = new THREE.ConeGeometry(0.46, 2.3, 4);
+  frondBaseGeo.scale(1.3, 1, 0.35);
+  frondBaseGeo.translate(0, 1.15, 0);
+
+  const frondTipGeo = new THREE.ConeGeometry(0.32, 1.7, 4);
+  frondTipGeo.scale(1.25, 1, 0.28);
+  frondTipGeo.translate(0, 0.85, 0);
+
+  for (let tier = 0; tier < 2; tier++) {
+    const count = 6;
+    const mat = tier === 0 ? frondLowerMat : frondUpperMat;
+    const tilt = tier === 0 ? 1.24 : 0.78;
+    const tipDrop = tier === 0 ? 0.55 : 0.48;
+    const yBase = tier === 0 ? 5.55 : 5.75;
+    for (let i = 0; i < count; i++) {
+      const frondPivot = new THREE.Group();
+      frondPivot.position.y = yBase;
+      frondPivot.rotation.y = (i * Math.PI * 2) / count + tier * (Math.PI / count);
+
+      const seg1 = new THREE.Mesh(frondBaseGeo, mat);
+      seg1.rotation.z = tilt;
+      frondPivot.add(seg1);
+
+      const seg2 = new THREE.Mesh(frondTipGeo, mat);
+      seg2.position.set(-Math.sin(tilt) * 2.1, Math.cos(tilt) * 2.1, 0);
+      seg2.rotation.z = tilt + tipDrop;
+      frondPivot.add(seg2);
+
+      g.add(frondPivot);
+    }
   }
 
   g.scale.setScalar(scale);
@@ -335,13 +318,11 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       onSelectBlock,
       activeRoute,
       showGreenery,
-      showRoofCutaway,
-      showRoofLabels,
-      showSatelliteGround,
       lightingMode,
+      weatherEffect,
       driveAlongRoute,
       onDriveFinished,
-      onSatelliteStatus,
+      onCameraChange,
     },
     ref,
   ) {
@@ -352,22 +333,25 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
     onSelectBlockRef.current = onSelectBlock;
     const onDriveFinishedRef = useRef(onDriveFinished);
     onDriveFinishedRef.current = onDriveFinished;
-    const onSatelliteStatusRef = useRef(onSatelliteStatus);
-    onSatelliteStatusRef.current = onSatelliteStatus;
+    const onCameraChangeRef = useRef(onCameraChange);
+    onCameraChangeRef.current = onCameraChange;
     const driveAlongRouteRef = useRef(driveAlongRoute);
     driveAlongRouteRef.current = driveAlongRoute;
 
     const controllerRef = useRef<{
       flyTo: (pos: [number, number, number], target: [number, number, number]) => void;
+      zoomBy: (factor: number) => void;
+      resetNorth: () => void;
+      syncToLatLng: (lat: number, lng: number) => void;
       setSelectedBlock: (id: string | null) => void;
       setRoute: (route: CombinedEntranceRoute | null) => void;
       setGreenery: (visible: boolean) => void;
-      setRoofCutaway: (cut: boolean) => void;
-      setRoofLabels: (visible: boolean) => void;
-      setSatelliteGround: (visible: boolean) => void;
-      setLighting: (mode: LightingMode3D) => void;
+      setAtmosphere: (mode: LightingMode3D, weather: Weather3DEffect) => void;
       setDriveMode: (active: boolean) => void;
       capture: () => string | null;
+      getCanvas: () => HTMLCanvasElement | null;
+      startCinemaFlyover: (durationMs?: number) => void;
+      stopCinemaFlyover: () => void;
     } | null>(null);
 
     useImperativeHandle(ref, () => ({
@@ -387,7 +371,14 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           );
         }
       },
+      zoomIn: () => controllerRef.current?.zoomBy(0.76),
+      zoomOut: () => controllerRef.current?.zoomBy(1.32),
+      resetNorth: () => controllerRef.current?.resetNorth(),
+      syncToLatLng: (lat: number, lng: number) => controllerRef.current?.syncToLatLng(lat, lng),
       captureScreenshot: () => controllerRef.current?.capture() ?? null,
+      getCanvasElement: () => controllerRef.current?.getCanvas() ?? null,
+      startCinemaFlyover: (durationMs?: number) => controllerRef.current?.startCinemaFlyover(durationMs),
+      stopCinemaFlyover: () => controllerRef.current?.stopCinemaFlyover(),
     }));
 
     // Mount Three.js scene ONCE
@@ -400,10 +391,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const height = container.clientHeight || window.innerHeight;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xdbeafe);
-      scene.fog = new THREE.Fog(0xdbeafe, 260, 740);
+      scene.background = new THREE.Color(0xcfe4fa);
+      scene.fog = new THREE.FogExp2(0xd6e9fa, 0.00105);
 
-      const camera = new THREE.PerspectiveCamera(42, width / height, 1, 1200);
+      const camera = new THREE.PerspectiveCamera(42, width / height, 1, 1800);
       const initialPreset = CAMERA_PRESETS[0];
       camera.position.set(...initialPreset.position);
 
@@ -484,8 +475,16 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       };
 
       // ================================================================
-      // 1. REAL ESRI SATELLITE GROUND DRAPE, ATMOSPHERIC SKY DOME & SÔNG ĐÀ
+      // 1. PHYSICAL SKY SHADER (DAY/SUNSET), STARFIELD (NIGHT) & ESRI SATELLITE DRAPE
       // ================================================================
+      const physicalSky = new Sky();
+      physicalSky.scale.setScalar(1800);
+      const skyUniforms = physicalSky.material.uniforms;
+      skyUniforms['rayleigh'].value = 1.65;
+      skyUniforms['mieCoefficient'].value = 0.005;
+      skyUniforms['mieDirectionalG'].value = 0.82;
+      scene.add(physicalSky);
+
       const skyTextures = {
         day: trackTex(createSkyDomeTexture('day', maxAniso)),
         golden: trackTex(createSkyDomeTexture('golden', maxAniso)),
@@ -493,63 +492,111 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       };
       const skyDomeMat = trackMat(
         new THREE.MeshBasicMaterial({
-          map: skyTextures.day,
+          map: skyTextures.night,
           side: THREE.BackSide,
           depthWrite: false,
           fog: false,
         }),
       );
       const skyDome = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(760, 24, 16)),
+        trackGeo(new THREE.SphereGeometry(920, 24, 16)),
         skyDomeMat,
       );
+      skyDome.visible = false;
       scene.add(skyDome);
 
-      // Outer valley base plane beyond the 840m satellite tile square
-      const terrainMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xb7cbb0, roughness: 0.95 }),
+      // Subtle nocturnal starfield dome visible in Night mode
+      const starCount = 260;
+      const starPos = new Float32Array(starCount * 3);
+      let sSeed = 7919;
+      const sRand = () => {
+        sSeed = (sSeed * 16807) % 2147483647;
+        return (sSeed - 1) / 2147483646;
+      };
+      for (let i = 0; i < starCount; i++) {
+        const theta = sRand() * Math.PI * 2;
+        const phi = Math.acos(0.18 + sRand() * 0.82);
+        const r = 820;
+        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = r * Math.cos(phi);
+        starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      }
+      const starGeo = trackGeo(new THREE.BufferGeometry());
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      const starPointsMat = trackMat(
+        new THREE.PointsMaterial({
+          color: 0xe2e8f0,
+          size: 2.6,
+          sizeAttenuation: true,
+          transparent: true,
+          opacity: 0.85,
+          fog: false,
+        }),
       );
-      const terrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1600, 1600)), terrainMat);
-      terrain.rotation.x = -Math.PI / 2;
-      terrain.position.y = -0.22;
-      terrain.receiveShadow = true;
-      scene.add(terrain);
+      const nightStars = new THREE.Points(starGeo, starPointsMat);
+      nightStars.visible = false;
+      scene.add(nightStars);
 
-      // Real 1:1 Esri World Imagery satellite terrain plane (840m x 840m centered on campus)
-      const SAT_PLANE_SIZE = 840;
-      let satRenderTrigger: (() => void) | null = null;
-      const satGroundTex = trackTex(
-        createLiveSatelliteGroundTexture(
-          SAT_PLANE_SIZE,
-          maxAniso,
-          getLocalCoordsForTileCorners,
-          CAMPUS_GEO_ORIGIN.lat,
-          CAMPUS_GEO_ORIGIN.lng,
-          (ok) => {
-            onSatelliteStatusRef.current?.(ok);
-            satRenderTrigger?.();
-          },
-        ),
+      // Night-only warm architectural point lights (capped at 4 unshadowed lights for 60 FPS)
+      const nightLightSpecs: [number, number, number, number, number][] = [
+        [-5, 11, 106, 0xffe4a3, 75],   // Cổng số 1 arch glow
+        [-5, 8.5, 79.5, 0x7dd3fc, 50], // Hòn Non Bộ fountain glow
+        [-64, 9.5, 62, 0xfca5a5, 65],  // Nhà B4 Cấp cứu red-warm bay light
+        [-5, 10, 68, 0xfef3c7, 65],    // Nhà B3 main porch glow
+      ];
+      const nightPointLights: THREE.PointLight[] = nightLightSpecs.map(([x, y, z, col, dist]) => {
+        const pl = new THREE.PointLight(col, 0, dist, 1.4);
+        pl.position.set(x, y, z);
+        scene.add(pl);
+        return pl;
+      });
+
+      // Live 3D rain particle system (toggled when Open-Meteo or user selects 'rain')
+      const RAIN_COUNT = isSoftwareGl ? 320 : 850;
+      const rainPositions = new Float32Array(RAIN_COUNT * 6);
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        const rx = (sRand() - 0.5) * 420;
+        const ry = sRand() * 140 + 4;
+        const rz = (sRand() - 0.5) * 420;
+        rainPositions[i * 6] = rx;
+        rainPositions[i * 6 + 1] = ry;
+        rainPositions[i * 6 + 2] = rz;
+        rainPositions[i * 6 + 3] = rx - 0.35;
+        rainPositions[i * 6 + 4] = ry - 3.6;
+        rainPositions[i * 6 + 5] = rz + 0.2;
+      }
+      const rainGeo = trackGeo(new THREE.BufferGeometry());
+      rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+      const rainMat = trackMat(
+        new THREE.LineBasicMaterial({
+          color: 0xcbd5e1,
+          transparent: true,
+          opacity: 0.42,
+        }),
       );
-      const satGroundMat = trackMat(
+      const rainSystem = new THREE.LineSegments(rainGeo, rainMat);
+      rainSystem.visible = false;
+      rainSystem.frustumCulled = false;
+      scene.add(rainSystem);
+
+      // Crisp architectural Hòa Bình valley ground (satellite-free clean urban Digital Twin)
+      const terrainTex = trackTex(createArchitecturalTerrainTexture(maxAniso));
+      const terrainMat = trackMat(
         new THREE.MeshStandardMaterial({
-          map: satGroundTex,
-          roughness: 0.92,
+          map: terrainTex,
+          roughness: 0.94,
           metalness: 0.02,
         }),
       );
-      const satGroundPlane = new THREE.Mesh(
-        trackGeo(new THREE.PlaneGeometry(SAT_PLANE_SIZE, SAT_PLANE_SIZE)),
-        satGroundMat,
-      );
-      satGroundPlane.rotation.x = -Math.PI / 2;
-      satGroundPlane.position.y = -0.06;
-      satGroundPlane.receiveShadow = true;
-      scene.add(satGroundPlane);
+      const terrain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1600, 1600)), terrainMat);
+      terrain.rotation.x = -Math.PI / 2;
+      terrain.position.y = -0.18;
+      terrain.receiveShadow = true;
+      scene.add(terrain);
 
       // Distant Hòa Bình green mountain silhouettes behind & across Sông Đà
       const hillMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0x9ab8a0, roughness: 0.96 }),
+        new THREE.MeshStandardMaterial({ color: 0x8fb398, roughness: 0.96 }),
       );
       const hillSpecs: [number, number, number, number][] = [
         [-360, -450, 250, 74],
@@ -564,23 +611,31 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         scene.add(hill);
       }
 
-      // Translucent shimmering water sheen over Sông Đà (aligns with real satellite river channel)
+      // Vivid shimmering Sông Đà river + stone embankment along NW side
       const riverMat = trackMat(
-        new THREE.MeshStandardMaterial({
-          color: 0x2c7a8f,
-          roughness: 0.2,
-          metalness: 0.28,
-          transparent: true,
-          opacity: 0.34,
+        new THREE.MeshPhysicalMaterial({
+          color: 0x1d7a96,
+          roughness: 0.16,
+          metalness: 0.18,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.12,
         }),
       );
-      const river = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(960, 130)), riverMat);
+      const river = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1200, 145)), riverMat);
       river.rotation.x = -Math.PI / 2;
-      river.position.set(0, -0.02, 290);
+      river.position.set(0, -0.05, 295);
       scene.add(river);
 
-      const asphaltTex = trackTex(createAsphaltTexture('#4b5563', maxAniso));
-      const internalAsphaltTex = trackTex(createAsphaltTexture('#586373', maxAniso));
+      // Stone embankment dike lining the south bank of Sông Đà
+      const dikeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.86 }));
+      const riverBank = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1200, 0.8, 5.5)), dikeMat);
+      riverBank.position.set(0, 0.1, 222.5);
+      riverBank.receiveShadow = true;
+      scene.add(riverBank);
+
+      const asphaltTex = trackTex(createAsphaltTexture('#475569', maxAniso));
+      const internalAsphaltTex = trackTex(createAsphaltTexture('#556274', maxAniso));
+      const lawnTex = trackTex(createLushGrassTexture(maxAniso));
       const asphaltMat = trackMat(
         new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.88 }),
       );
@@ -591,7 +646,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.88 }),
       );
       const lawnMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0x98c98a, roughness: 0.92 }),
+        new THREE.MeshStandardMaterial({ map: lawnTex, roughness: 0.92 }),
       );
       const laneWhiteMat = trackMat(
         new THREE.MeshBasicMaterial({
@@ -956,30 +1011,17 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const wallWhiteMat = trackMat(
         new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.62, metalness: 0.04 }),
       );
+      const parapetMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.72, metalness: 0.06 }),
+      );
+      const interiorWallMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78, metalness: 0.05 }),
+      );
+      const interiorCoreMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.68, metalness: 0.14 }),
+      );
       const plinthMat = trackMat(
         new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 }),
-      );
-      const glassWindowMat = trackMat(
-        new THREE.MeshStandardMaterial({
-          color: 0x1d5b85,
-          roughness: 0.16,
-          metalness: 0.42,
-        }),
-      );
-      const roofTex = trackTex(createTerracottaRoofTexture(maxAniso));
-      const terracottaMat = trackMat(
-        new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          map: roofTex,
-          roughness: 0.72,
-          metalness: 0.05,
-        }),
-      );
-      const shedRoofMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0x6483a1, roughness: 0.55, metalness: 0.2 }),
-      );
-      const flatRoofMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.82 }),
       );
       const canopyMat = trackMat(
         new THREE.MeshStandardMaterial({ color: 0xe05d44, roughness: 0.52 }),
@@ -989,17 +1031,47 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       );
 
       const interactableMeshes: THREE.Object3D[] = [];
-      const roofGroups: THREE.Object3D[] = [];
-      const roofLabelMeshes: THREE.Object3D[] = [];
+      const nightEmissiveMaterials: THREE.MeshStandardMaterial[] = [];
       const selectionRings = new Map<string, THREE.Mesh>();
+      const contactShadowTex = trackTex(createContactShadowTexture(maxAniso));
+      const contactShadowMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          map: contactShadowTex,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        }),
+      );
+      const emergencySignTex = trackTex(createEmergencySignTexture(maxAniso));
+      const emergencySignMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: emergencySignTex,
+          emissiveMap: emergencySignTex,
+          emissive: new THREE.Color(0xffffff),
+          emissiveIntensity: 0.25,
+          roughness: 0.3,
+        }),
+      );
+      nightEmissiveMaterials.push(emergencySignMat);
 
-      const buildHospitalBlock = (block: HospitalBlock) => {
+      const buildHospitalBlock = (block: HospitalBlock, blockIdx: number) => {
         const group = new THREE.Group();
         group.position.set(block.x, 0.25, block.z);
         group.userData.blockId = block.id;
 
         const floorH = block.floors >= 4 ? 3.55 : block.floors === 1 && block.roofType === 'shed' ? 3.2 : 3.7;
         const bodyH = block.floors * floorH;
+
+        // 0. Soft Ambient Occlusion Contact Shadow grounding apron
+        const aoPlane = new THREE.Mesh(
+          trackGeo(new THREE.PlaneGeometry(block.w + 5.2, block.d + 5.2)),
+          contactShadowMat,
+        );
+        aoPlane.rotation.x = -Math.PI / 2;
+        aoPlane.position.y = 0.03;
+        group.add(aoPlane);
 
         // 1. Granite plinth base
         const plinth = new THREE.Mesh(
@@ -1011,57 +1083,115 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         group.add(plinth);
 
         if (block.roofType === 'shed' && block.floors === 1) {
-          // Open covered parking shed (PKK, PKC1, PKC2) with steel columns & blue corrugated canopy
-          const colMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.4 }));
-          const colsX = Math.max(2, Math.round(block.w / 8));
-          const colsZ = Math.max(2, Math.round(block.d / 7));
-          const colGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.2, bodyH, 8));
+          // Open-roof parking lot bay (PKK, PKC1, PKC2) — roof removed so parking stalls & steel frame read cleanly
+          const bayDeckMat = trackMat(
+            new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.86 }),
+          );
+          const bayDeck = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(block.w - 0.6, 0.18, block.d - 0.6)),
+            bayDeckMat,
+          );
+          bayDeck.position.y = 0.52;
+          bayDeck.receiveShadow = true;
+          bayDeck.userData.blockId = block.id;
+          group.add(bayDeck);
+          interactableMeshes.push(bayDeck);
+
+          // Painted white parking stall lines inside open bay
+          const stallCount = Math.max(4, Math.floor(block.w / 2.6));
+          for (let s = 1; s < stallCount; s++) {
+            const sx = -block.w / 2 + (s / stallCount) * block.w;
+            const stripe = new THREE.Mesh(
+              trackGeo(new THREE.PlaneGeometry(0.14, Math.max(2, block.d - 2.6))),
+              laneWhiteMat,
+            );
+            stripe.rotation.x = -Math.PI / 2;
+            stripe.position.set(sx, 0.64, 0);
+            group.add(stripe);
+          }
+
+          // Low steel perimeter curb posts (no roof!)
+          const colMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.45 }));
+          const colsX = Math.max(2, Math.round(block.w / 9));
+          const colGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.16, 1.3, 8));
           for (let ix = 0; ix < colsX; ix++) {
-            for (let iz = 0; iz < colsZ; iz++) {
-              const cx = -block.w / 2 + 1 + (ix / Math.max(1, colsX - 1)) * (block.w - 2);
-              const cz = -block.d / 2 + 1 + (iz / Math.max(1, colsZ - 1)) * (block.d - 2);
+            const cx = -block.w / 2 + 0.8 + (ix / Math.max(1, colsX - 1)) * (block.w - 1.6);
+            for (const cz of [-block.d / 2 + 0.6, block.d / 2 - 0.6]) {
               const col = new THREE.Mesh(colGeo, colMat);
-              col.position.set(cx, 0.5 + bodyH / 2, cz);
+              col.position.set(cx, 1.1, cz);
               group.add(col);
             }
           }
-          const shedRoof = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(block.w + 0.8, 0.45, block.d + 0.8)),
-            shedRoofMat,
-          );
-          shedRoof.position.y = 0.5 + bodyH;
-          shedRoof.castShadow = !isSoftwareGl;
-          shedRoof.userData.blockId = block.id;
-          group.add(shedRoof);
-          interactableMeshes.push(shedRoof);
         } else {
-          // 2. Photorealistic architectural wall volume with real mullioned windows, balcony rails & AC units
+          // 2. Photorealistic PBR architectural wall volume with PERMANENT OPEN-ROOF FLOORPLAN TOP!
+          const is24h = block.id === 'B4' || block.id === 'B3' || block.id === 'B6' || block.id === 'BV';
           const frontFacadeTex = trackTex(
             createHospitalFacadeTexture(block.floors, block.w, block.category, maxAniso),
           );
           const sideFacadeTex = trackTex(
             createHospitalFacadeTexture(block.floors, block.d, block.category, maxAniso),
           );
+          const frontBumpTex = trackTex(
+            createHospitalBumpTexture(block.floors, block.w, maxAniso),
+          );
+          const sideBumpTex = trackTex(
+            createHospitalBumpTexture(block.floors, block.d, maxAniso),
+          );
+          const frontEmissiveTex = trackTex(
+            createHospitalEmissiveWindowTexture(block.floors, block.w, blockIdx + 1, is24h, maxAniso),
+          );
+          const sideEmissiveTex = trackTex(
+            createHospitalEmissiveWindowTexture(block.floors, block.d, blockIdx + 41, is24h, maxAniso),
+          );
+          const openInteriorTex = trackTex(
+            createOpenRoofInteriorTexture(
+              block.code,
+              block.floors,
+              block.w,
+              block.d,
+              block.category,
+              maxAniso,
+            ),
+          );
+          const openFloorMat = trackMat(
+            new THREE.MeshStandardMaterial({
+              map: openInteriorTex,
+              roughness: 0.72,
+              metalness: 0.04,
+            }),
+          );
           const frontFacadeMat = trackMat(
             new THREE.MeshStandardMaterial({
               map: frontFacadeTex,
-              roughness: 0.58,
-              metalness: 0.08,
+              bumpMap: frontBumpTex,
+              bumpScale: 0.14,
+              emissive: new THREE.Color(0xffffff),
+              emissiveMap: frontEmissiveTex,
+              emissiveIntensity: 0,
+              roughness: 0.52,
+              metalness: 0.12,
             }),
           );
           const sideFacadeMat = trackMat(
             new THREE.MeshStandardMaterial({
               map: sideFacadeTex,
-              roughness: 0.58,
-              metalness: 0.08,
+              bumpMap: sideBumpTex,
+              bumpScale: 0.14,
+              emissive: new THREE.Color(0xffffff),
+              emissiveMap: sideEmissiveTex,
+              emissiveIntensity: 0,
+              roughness: 0.52,
+              metalness: 0.12,
             }),
           );
+          nightEmissiveMaterials.push(frontFacadeMat, sideFacadeMat);
+
           const bodyMesh = new THREE.Mesh(
             trackGeo(new THREE.BoxGeometry(block.w, bodyH, block.d)),
             [
               sideFacadeMat,
               sideFacadeMat,
-              wallWhiteMat,
+              openFloorMat, // ALWAYS OPEN-ROOF architectural cutaway interior floorplan!
               wallWhiteMat,
               frontFacadeMat,
               frontFacadeMat,
@@ -1116,7 +1246,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             }
           }
 
-          // Hero medical cross + main hospital banner on Nhà B3!
+          // Hero medical cross + main hospital banner on Nhà B3, and illuminated Emergency lightbox on Nhà B4!
           if (block.id === 'B3') {
             const crossV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.7, 2.2, 0.22)), redCrossMat);
             crossV.position.set(0, 4.9, block.d / 2 + 0.32);
@@ -1130,6 +1260,15 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             const heroBoard = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(28, 3.6)), heroMat);
             heroBoard.position.set(0, 0.5 + bodyH + 2.0, block.d / 2 + 0.55);
             group.add(heroBoard);
+          }
+
+          if (block.id === 'B4') {
+            const emBox = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(8.8, 2.2, 0.35)),
+              emergencySignMat,
+            );
+            emBox.position.set(0, 4.65, block.d / 2 + 2.95);
+            group.add(emBox);
           }
 
           // ================================================================
@@ -1217,98 +1356,69 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           rearHdr.position.set(0, 0.5 + bodyH - hdrH / 2 - 0.15, -block.d / 2 - 0.28);
           group.add(rearHdr);
 
-          // 7. Roof group (can lift/hide cleanly when "Mở mái" is toggled!)
-          const roofGroup = new THREE.Group();
-          roofGroup.position.y = 0.5 + bodyH;
-          if (block.roofType === 'hipped') {
-            const roofH = Math.min(4.6, Math.max(2.2, Math.min(block.w, block.d) * 0.22));
-            const hipMesh = new THREE.Mesh(
-              trackGeo(createHippedRoofGeometry(block.w, block.d, roofH)),
-              terracottaMat,
-            );
-            hipMesh.castShadow = !isSoftwareGl;
-            hipMesh.receiveShadow = true;
-            hipMesh.userData.blockId = block.id;
-            roofGroup.add(hipMesh);
-            interactableMeshes.push(hipMesh);
+          // 7. PERMANENT OPEN-ROOF ARCHITECTURAL CUTAWAY RIM & 3D INTERIOR PARTITIONS
+          //    (All roofs removed permanently — exposes crisp top-floor hospital architecture!)
+          const rimY = 0.5 + bodyH + 0.34;
+          const rimH = 0.68;
+          const rimT = 0.44;
+          const rimFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.2, rimH, rimT)), parapetMat);
+          rimFront.position.set(0, rimY, block.d / 2 - rimT / 2);
+          const rimBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.2, rimH, rimT)), parapetMat);
+          rimBack.position.set(0, rimY, -block.d / 2 + rimT / 2);
+          const rimLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rimT, rimH, block.d)), parapetMat);
+          rimLeft.position.set(-block.w / 2 + rimT / 2, rimY, 0);
+          const rimRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rimT, rimH, block.d)), parapetMat);
+          rimRight.position.set(block.w / 2 - rimT / 2, rimY, 0);
+          group.add(rimFront, rimBack, rimLeft, rimRight);
 
-            // Subtle crisp roof plan-view code stamp on top ridge
-            const roofStampTex = trackTex(
-              createRoofCodeTexture(block.code, block.floors, true, maxAniso),
-            );
-            const roofStamp = new THREE.Mesh(
-              trackGeo(new THREE.PlaneGeometry(Math.min(12, block.w * 0.45), Math.min(6, block.d * 0.42))),
-              trackMat(
-                new THREE.MeshBasicMaterial({
-                  map: roofStampTex,
-                  transparent: true,
-                  depthWrite: false,
-                }),
-              ),
-            );
-            roofStamp.rotation.x = -Math.PI / 2;
-            roofStamp.position.y = roofH + 0.18;
-            roofGroup.add(roofStamp);
-            roofLabelMeshes.push(roofStamp);
-          } else {
-            // Flat roof with parapet wall & HVAC penthouse box
-            const roofSlab = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(block.w + 0.4, 0.45, block.d + 0.4)),
-              flatRoofMat,
-            );
-            roofSlab.position.y = 0.22;
-            roofSlab.userData.blockId = block.id;
-            roofGroup.add(roofSlab);
-            interactableMeshes.push(roofSlab);
-
-            if (block.id === 'TN') {
-              // Twin cylindrical 200 m³ water storage tanks on TN!
-              const tankMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.35 }));
-              for (const tx of [-4.2, 4.2]) {
-                const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.4, 3.4, 4.2, 18)), tankMat);
-                tank.position.set(tx, 2.3, 0);
-                roofGroup.add(tank);
-              }
-            } else if (block.floors >= 2) {
-              // Realistic elevator machine penthouse & stainless-steel rooftop water tanks
-              const penthouse = new THREE.Mesh(
-                trackGeo(new THREE.BoxGeometry(Math.min(6, block.w * 0.22), 2.1, Math.min(5, block.d * 0.32))),
-                wallWhiteMat,
-              );
-              penthouse.position.set(-block.w * 0.22, 1.35, -block.d * 0.12);
-              roofGroup.add(penthouse);
-
-              const inoxMat = trackMat(
-                new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.28, metalness: 0.72 }),
-              );
-              const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.85, 0.85, 1.8, 12)), inoxMat);
-              tank.position.set(block.w * 0.26, 1.3, -block.d * 0.15);
-              roofGroup.add(tank);
+          // Real 3D extruded interior cutaway partition walls & elevator core inside major blocks!
+          if (block.id === 'TN') {
+            // Iconic twin 200 m³ water storage tanks on open deck
+            const tankMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.4 }));
+            for (const tx of [-4.2, 4.2]) {
+              const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.4, 3.4, 4.0, 18)), tankMat);
+              tank.position.set(tx, 0.5 + bodyH + 2.0, 0);
+              group.add(tank);
             }
+          } else if (block.w >= 14 && block.d >= 10) {
+            const wallH = 1.05;
+            const wy = 0.5 + bodyH + wallH / 2;
+            const horiz = block.w >= block.d;
+            if (horiz) {
+              const corrHalf = block.d * 0.14;
+              const innerLen = block.w - 1.6;
+              // Corridor spine walls
+              const cWall1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(innerLen, wallH, 0.22)), interiorWallMat);
+              cWall1.position.set(0, wy, -corrHalf);
+              const cWall2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(innerLen, wallH, 0.22)), interiorWallMat);
+              cWall2.position.set(0, wy, corrHalf);
+              group.add(cWall1, cWall2);
 
-            const roofStampTex = trackTex(
-              createRoofCodeTexture(block.code, block.floors, false, maxAniso),
-            );
-            const roofStamp = new THREE.Mesh(
-              trackGeo(new THREE.PlaneGeometry(Math.min(11, block.w * 0.65), Math.min(5.5, block.d * 0.65))),
-              trackMat(
-                new THREE.MeshBasicMaterial({
-                  map: roofStampTex,
-                  transparent: true,
-                  depthWrite: false,
-                }),
-              ),
-            );
-            roofStamp.rotation.x = -Math.PI / 2;
-            roofStamp.position.y = 0.6;
-            roofGroup.add(roofStamp);
-            roofLabelMeshes.push(roofStamp);
+              // Cross-room dividers
+              const bays = Math.max(2, Math.min(6, Math.round(block.w / 8.5)));
+              const wingD = Math.max(1.2, block.d / 2 - corrHalf - 0.6);
+              for (let b = 1; b < bays; b++) {
+                const bx = -block.w / 2 + (b / bays) * block.w;
+                const d1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, wallH * 0.9, wingD)), interiorWallMat);
+                d1.position.set(bx, wy - 0.05, -corrHalf - wingD / 2);
+                const d2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, wallH * 0.9, wingD)), interiorWallMat);
+                d2.position.set(bx, wy - 0.05, corrHalf + wingD / 2);
+                group.add(d1, d2);
+              }
+            }
+            if (block.floors >= 2) {
+              // Subtle central elevator/stair core rising slightly inside cutaway
+              const core = new THREE.Mesh(
+                trackGeo(new THREE.BoxGeometry(Math.min(4.2, block.w * 0.15), 1.45, Math.min(3.6, block.d * 0.26))),
+                interiorCoreMat,
+              );
+              core.position.set(0, 0.5 + bodyH + 0.72, -block.d * 0.24);
+              group.add(core);
+            }
           }
-          group.add(roofGroup);
-          roofGroups.push(roofGroup);
         }
 
-        // For single-storey sheds, also add a crisp standing fascia sign + rooftop stamp
+        // For open parking lots, mount crisp standing fascia sign at front curb
         if (block.roofType === 'shed' && block.floors === 1) {
           const hdrTex = trackTex(
             createFacadeHeaderSignTexture(block.code, block.shortTitle, block.category, maxAniso),
@@ -1317,18 +1427,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           const signW = Math.min(block.w * 0.55, 11);
           const signH = signW * 0.25;
           const shedSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(signW, signH)), hdrMat);
-          shedSign.position.set(0, 0.5 + bodyH + 0.05, block.d / 2 + 0.46);
+          shedSign.position.set(0, 2.2, block.d / 2 + 0.35);
           group.add(shedSign);
-
-          const roofStampTex = trackTex(createRoofCodeTexture(block.code, 1, true, maxAniso));
-          const roofStamp = new THREE.Mesh(
-            trackGeo(new THREE.PlaneGeometry(Math.min(10, block.w * 0.55), Math.min(5, block.d * 0.55))),
-            trackMat(new THREE.MeshBasicMaterial({ map: roofStampTex, transparent: true, depthWrite: false })),
-          );
-          roofStamp.rotation.x = -Math.PI / 2;
-          roofStamp.position.y = 0.5 + bodyH + 0.32;
-          group.add(roofStamp);
-          roofLabelMeshes.push(roofStamp);
         }
 
         // Selection highlight outline ring around base
@@ -1351,15 +1451,23 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         scene.add(group);
       };
 
-      for (const block of HOSPITAL_BLOCKS) {
-        buildHospitalBlock(block);
-      }
+      HOSPITAL_BLOCKS.forEach((block, idx) => {
+        buildHospitalBlock(block, idx);
+      });
 
       // ================================================================
-      // 4. ELEVATED SKYBRIDGES ("ĐƯỜNG CẦU" — T-SHAPED B3-B8-B6 + B8-B7 + B6-B7 + B7-B9)
+      // 4. ELEVATED SKYBRIDGES ("ĐƯỜNG CẦU" — PHYSICAL REFLECTIVE GLASS CORRIDORS)
       // ================================================================
       const bridgeWallMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xe2f1fa, roughness: 0.22, metalness: 0.2 }),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xd9effc,
+          roughness: 0.14,
+          metalness: 0.12,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.12,
+          emissive: new THREE.Color(0x93c5fd),
+          emissiveIntensity: 0,
+        }),
       );
       const bridgeDeckMat = trackMat(
         new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 }),
@@ -1422,10 +1530,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       // ================================================================
       const osmRoadMat = trackMat(
         new THREE.MeshStandardMaterial({
-          color: 0x475569,
-          roughness: 0.9,
-          transparent: true,
-          opacity: 0.78,
+          map: asphaltTex,
+          roughness: 0.88,
         }),
       );
       for (const road of REAL_SURROUNDING_ROADS) {
@@ -1433,7 +1539,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         // Skip Cù Chính Lan frontage band where we already draw the detailed median-cut 28m boulevard
         if (road.name === 'Đường Cù Chính Lan') continue;
         const pts = road.pts.map(([x, z]) => ({ x, z }));
-        const { geometry } = createPathRibbonGeometry(pts, road.width * 0.82, road.bridge ? 1.5 : 0.03);
+        const { geometry } = createPathRibbonGeometry(pts, road.width * 0.9, road.bridge ? 1.5 : 0.04);
         trackGeo(geometry);
         const rMesh = new THREE.Mesh(geometry, osmRoadMat);
         rMesh.receiveShadow = true;
@@ -1441,23 +1547,21 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       }
 
       const ctxWallPublicMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xedeae2, roughness: 0.82 }),
+        new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.84 }),
       );
       const ctxWallResMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xe6e4de, roughness: 0.86 }),
+        new THREE.MeshStandardMaterial({ color: 0xe2e4e8, roughness: 0.88 }),
       );
-      const ctxRoofPalette = [
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xb85b4c, roughness: 0.78 })), // muted terracotta
-        trackMat(new THREE.MeshStandardMaterial({ color: 0x527494, roughness: 0.72 })), // steel blue corrugated
-        trackMat(new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.85 })), // flat concrete slab
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xa45d50, roughness: 0.8 })),  // warm brick tile
+      const ctxCapPalette = [
+        trackMat(new THREE.MeshStandardMaterial({ color: 0xd2d8e0, roughness: 0.86 })),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0xc5ced8, roughness: 0.86 })),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.88 })),
       ];
 
       for (let bi = 0; bi < REAL_SURROUNDING_BUILDINGS.length; bi++) {
         const b = REAL_SURROUNDING_BUILDINGS[bi];
         if (b.pts.length < 3) continue;
         const shape = new THREE.Shape();
-        // Shape uses (x, -z) so after rotation.x = -Math.PI / 2, y_shape -> -z_world => -(-z) = +z!
         shape.moveTo(b.pts[0][0], -b.pts[0][1]);
         for (let i = 1; i < b.pts.length; i++) {
           shape.lineTo(b.pts[i][0], -b.pts[i][1]);
@@ -1477,117 +1581,292 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         wallMesh.receiveShadow = true;
         scene.add(wallMesh);
 
-        // Crisp roof cap slab matching typical Hòa Bình terracotta / blue corrugated / concrete rooftops
+        // Clean muted architectural flat parapet cap so the 33 open-roof hospital blocks are the clear hero
         const capGeo = trackGeo(
-          new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false }),
+          new THREE.ExtrudeGeometry(shape, { depth: 0.35, bevelEnabled: false }),
         );
         capGeo.rotateX(-Math.PI / 2);
-        const roofMat =
-          b.kind === 'public'
-            ? ctxRoofPalette[0]
-            : ctxRoofPalette[bi % ctxRoofPalette.length];
-        const capMesh = new THREE.Mesh(capGeo, roofMat);
+        const capMesh = new THREE.Mesh(capGeo, ctxCapPalette[bi % ctxCapPalette.length]);
         capMesh.position.y = height + 0.02;
         scene.add(capMesh);
       }
 
-      // Street lamps along Đường Cù Chính Lan & main campus plaza + parked vehicles for lived-in scale
-      const lampPoleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.4 }));
+      // ================================================================
+      // 5B. INSTANCED ARCHITECTURAL DETAILS (60 FPS: STREET LAMPS, PARKED CARS, AMBULANCES)
+      // ================================================================
+      const lampPoleMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.55 }));
       const lampBulbMat = trackMat(
         new THREE.MeshStandardMaterial({
           color: 0xfef9c3,
           emissive: 0xfde047,
           emissiveIntensity: 0.35,
-          roughness: 0.25,
+          roughness: 0.2,
         }),
       );
       const lampPositions: [number, number][] = [
-        [-90, 114], [-55, 114], [-22, 114], [12, 114], [48, 114], [92, 114],
-        [-34, 80], [24, 80], [-34, 31], [32, 31], [-5, 31],
+        [-112, 114.5], [-86, 114.5], [-60, 114.5], [-34, 114.5], [-16, 114.5],
+        [8, 114.5], [34, 114.5], [60, 114.5], [90, 114.5], [112, 114.5],
+        [-78, 145], [-40, 145], [0, 145], [40, 145], [82, 145],
+        [-34, 80], [24, 80], [-34, 31], [32, 31], [-5, 31], [-34, -11], [26, -11],
       ];
-      const poleGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.16, 6.8, 6));
-      const bulbGeo = trackGeo(new THREE.SphereGeometry(0.32, 8, 6));
-      for (const [lx, lz] of lampPositions) {
-        const pole = new THREE.Mesh(poleGeo, lampPoleMat);
-        pole.position.set(lx, 3.5, lz);
-        scene.add(pole);
-        const bulb = new THREE.Mesh(bulbGeo, lampBulbMat);
-        bulb.position.set(lx, 7.0, lz);
-        scene.add(bulb);
-      }
+      const poleGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.17, 7.2, 6));
+      const bulbGeo = trackGeo(new THREE.SphereGeometry(0.36, 8, 6));
+      const lampPoleInst = new THREE.InstancedMesh(poleGeo, lampPoleMat, lampPositions.length);
+      const lampBulbInst = new THREE.InstancedMesh(bulbGeo, lampBulbMat, lampPositions.length);
+      lampPositions.forEach(([lx, lz], i) => {
+        _dummyObj.position.set(lx, 3.7, lz);
+        _dummyObj.rotation.set(0, 0, 0);
+        _dummyObj.scale.set(1, 1, 1);
+        _dummyObj.updateMatrix();
+        lampPoleInst.setMatrixAt(i, _dummyObj.matrix);
+        _dummyObj.position.set(lx, 7.4, lz);
+        _dummyObj.updateMatrix();
+        lampBulbInst.setMatrixAt(i, _dummyObj.matrix);
+      });
+      lampPoleInst.instanceMatrix.needsUpdate = true;
+      lampBulbInst.instanceMatrix.needsUpdate = true;
+      lampPoleInst.computeBoundingSphere();
+      lampBulbInst.computeBoundingSphere();
+      scene.add(lampPoleInst, lampBulbInst);
 
-      // Subtle parked cars in front of B3/A1 & near PKO for true architectural scale
-      const carPalette = [0xf8fafc, 0x334155, 0x94a3b8, 0x1e3a5f, 0x7f1d1d];
-      const carBodyGeo = trackGeo(new THREE.BoxGeometry(1.85, 0.95, 4.1));
-      const carTopGeo = trackGeo(new THREE.BoxGeometry(1.55, 0.65, 2.1));
+      // Instanced parked cars across parking bays (single draw call per part + per-instance color!)
+      const carPalette = [0xf8fafc, 0x334155, 0x94a3b8, 0x1e3a5f, 0x7f1d1d, 0x0f766e, 0xd97706];
+      const carBodyGeo = trackGeo(new THREE.BoxGeometry(1.88, 0.95, 4.15));
+      const carTopGeo = trackGeo(new THREE.BoxGeometry(1.56, 0.65, 2.15));
+      const carBodyInstMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.32 }),
+      );
+      const carGlassInstMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x1e293b,
+          roughness: 0.14,
+          metalness: 0.45,
+          clearcoat: 0.8,
+        }),
+      );
       const parkedSpots: [number, number, number][] = [
         [-22, 74, 0], [-18, 74, 0], [12, 74, 0], [16, 74, 0],
         [42, -55, Math.PI / 2], [48, -55, Math.PI / 2], [54, -55, Math.PI / 2],
         [-58, -5, 0], [-53, -5, 0], [64, 42, 0], [64, 48, 0],
+        [-38, 92, Math.PI / 2], [-31, 92, Math.PI / 2], [24, 92, Math.PI / 2], [31, 92, Math.PI / 2],
+        [-76, 30, 0], [-71, 30, 0], [68, 22, 0],
       ];
-      parkedSpots.forEach(([cx, cz, rot], idx) => {
-        const carMat = trackMat(
-          new THREE.MeshStandardMaterial({
-            color: carPalette[idx % carPalette.length],
-            roughness: 0.4,
-            metalness: 0.25,
-          }),
-        );
-        const cg = new THREE.Group();
-        cg.position.set(cx, 0.28, cz);
-        cg.rotation.y = rot;
-        const body = new THREE.Mesh(carBodyGeo, carMat);
-        body.position.y = 0.55;
-        cg.add(body);
-        const cabin = new THREE.Mesh(carTopGeo, carMat);
-        cabin.position.set(0, 1.25, -0.2);
-        cg.add(cabin);
-        scene.add(cg);
+      const carBodiesInst = new THREE.InstancedMesh(carBodyGeo, carBodyInstMat, parkedSpots.length);
+      const carCabinsInst = new THREE.InstancedMesh(carTopGeo, carGlassInstMat, parkedSpots.length);
+      parkedSpots.forEach(([cx, cz, rot], i) => {
+        _dummyObj.position.set(cx, 0.82, cz);
+        _dummyObj.rotation.set(0, rot, 0);
+        _dummyObj.scale.set(1, 1, 1);
+        _dummyObj.updateMatrix();
+        carBodiesInst.setMatrixAt(i, _dummyObj.matrix);
+        carBodiesInst.setColorAt(i, _tempColor.setHex(carPalette[i % carPalette.length]));
+
+        _dummyObj.position.set(cx - Math.sin(rot) * 0.2, 1.52, cz - Math.cos(rot) * 0.2);
+        _dummyObj.updateMatrix();
+        carCabinsInst.setMatrixAt(i, _dummyObj.matrix);
       });
+      carBodiesInst.instanceMatrix.needsUpdate = true;
+      if (carBodiesInst.instanceColor) carBodiesInst.instanceColor.needsUpdate = true;
+      carCabinsInst.instanceMatrix.needsUpdate = true;
+      carBodiesInst.computeBoundingSphere();
+      carCabinsInst.computeBoundingSphere();
+      scene.add(carBodiesInst, carCabinsInst);
+
+      // Parked 3D Emergency Ambulances stationed at Nhà B4 (Hồi sức Cấp cứu) & Cổng số 1 bay
+      const parkedAmb1 = createAmbulanceMesh();
+      parkedAmb1.position.set(-54, 0.25, 69);
+      parkedAmb1.rotation.y = Math.PI / 2;
+      scene.add(parkedAmb1);
+
+      const parkedAmb2 = createAmbulanceMesh();
+      parkedAmb2.position.set(-64, 0.25, 73);
+      parkedAmb2.rotation.y = 0;
+      scene.add(parkedAmb2);
 
       // ================================================================
-      // 6. GREENERY GROUP (BROADLEAF TREES + PALMS ALONG ĐƯỜNG CÙ CHÍNH LAN)
+      // 6. ULTRA-DETAILED LUSH MULTI-LEAF 3D TREES, ROYAL PALMS & FLOWERING HEDGES
       // ================================================================
       const greeneryGroup = new THREE.Group();
-      // Palm & broadleaf avenue along Đường Cù Chính Lan frontage
-      for (let tx = -98; tx <= 98; tx += 14) {
-        if (Math.abs(tx + 5) < 12 || Math.abs(tx - 77) < 10) continue;
-        const palm = createPalmTree(0.92 + ((tx + 100) % 5) * 0.04);
-        palm.position.set(tx, 0.12, 109.2);
+
+      // Lush 12-frond Royal Palm avenue along Đường Cù Chính Lan frontage & median islands
+      for (let tx = -104; tx <= 104; tx += 12) {
+        if (Math.abs(tx + 5) < 11 || Math.abs(tx - 77) < 9.5) continue;
+        const palm = createPalmTree(0.96 + ((tx + 120) % 5) * 0.045);
+        palm.position.set(tx, 0.14, 109.2);
         greeneryGroup.add(palm);
       }
-      // Perimeter green belt along left (Trần Hưng Đạo) flank
-      for (let tz = -96; tz <= 96; tz += 16) {
-        const tree = createBroadleafTree(1.05, ((tz % 3) - 1) * 0.5);
-        tree.position.set(-106.5, 0.05, tz);
-        greeneryGroup.add(tree);
+      // Additional palms framing the center median of Đường Cù Chính Lan
+      for (const mx of [-92, -64, -36, 22, 48, 102]) {
+        const medPalm = createPalmTree(0.82);
+        medPalm.position.set(mx, 0.2, 130);
+        greeneryGroup.add(medPalm);
       }
-      // Courtyard trees around B3-A1 garden, central plaza, and B11/B13
-      const courtyardTrees: [number, number, number][] = [
-        [29, 62, 0.95],
-        [36, 61, 1.1],
-        [41, 63, 0.9],
-        [-15, 14, 0.92],
-        [6, 14, 0.95],
-        [-14, 8, 0.88],
-        [7, 8, 0.9],
-        [-30, 91, 0.9],
-        [23, 91, 0.9],
-        [-130, 132, 1.05], // Tree on triangular junction island
-        [152, 22, 1.0],
-        [156, 8, 0.95],
-        [-94, -55, 0.95],
-        [74, -85, 0.92],
+
+      // Collect 72 lush multi-branch, multi-leaf broadleaf trees across campus & boulevards!
+      const broadleafSpecs: [number, number, number, number, 'green' | 'violet' | 'flame'][] = [];
+      // West boulevard row (Trần Hưng Đạo side)
+      for (let tz = -98; tz <= 98; tz += 13) {
+        broadleafSpecs.push([-106.5, 0.06, tz, 1.12 + ((Math.abs(tz) % 3) * 0.08), 'green']);
+      }
+      // East perimeter avenue row
+      for (let tz = -88; tz <= 84; tz += 18) {
+        broadleafSpecs.push([104.5, 0.08, tz, 1.04 + ((Math.abs(tz) % 3) * 0.07), 'green']);
+      }
+      // Rear ring-road botanical buffer trees
+      for (let tx = -88; tx <= 88; tx += 19) {
+        broadleafSpecs.push([tx, 0.08, -112.5, 1.08, 'green']);
+      }
+      // Internal courtyards, gardens, Hòn non bộ & surrounding sidewalks (with subtle ornamental Bằng lăng / Phượng accents!)
+      const courtyardTrees: [number, number, number, 'green' | 'violet' | 'flame'][] = [
+        [27, 63, 1.05, 'green'], [34, 60, 1.18, 'violet'], [40, 64, 0.98, 'green'], [32, 68, 0.92, 'green'],
+        [-16, 15, 1.04, 'green'], [6, 15, 1.08, 'flame'], [-15, 7, 0.96, 'green'], [7, 7, 1.0, 'green'],
+        [-28, 92, 1.02, 'violet'], [22, 92, 1.02, 'green'], [-18, 92, 0.88, 'green'], [10, 92, 0.9, 'green'],
+        [-128, 134, 1.15, 'green'], [-116, 148, 1.08, 'green'], [-52, 149, 1.12, 'green'], [14, 149, 1.14, 'violet'], [68, 149, 1.1, 'green'],
+        [136, 42, 1.08, 'green'], [152, 22, 1.1, 'green'], [156, 6, 1.02, 'green'], [146, -24, 1.08, 'green'],
+        [-94, -55, 1.06, 'green'], [-94, -28, 1.0, 'green'], [-68, -76, 1.04, 'green'], [74, -85, 1.05, 'green'],
+        [-32, -32, 0.94, 'green'], [26, -32, 0.96, 'green'], [-32, -62, 0.92, 'green'], [26, -62, 0.95, 'violet'],
+        [-78, 86, 1.02, 'flame'], [52, 88, 0.96, 'green'],
       ];
-      for (const [tx, tz, sc] of courtyardTrees) {
-        const t = createBroadleafTree(sc, ((tx + tz) % 3) - 1);
-        t.position.set(tx, 0.16, tz);
-        greeneryGroup.add(t);
+      for (const [tx, tz, sc, kind] of courtyardTrees) {
+        broadleafSpecs.push([tx, 0.16, tz, sc, kind]);
       }
+
+      const treeCount = broadleafSpecs.length;
+      // Sculpted organic leaf-cluster geometry (subdivided & slightly organic-faceted for rich light play!)
+      const leafClusterGeo = trackGeo(new THREE.IcosahedronGeometry(1.18, 1));
+      const posAttrLeaf = leafClusterGeo.getAttribute('position') as THREE.BufferAttribute;
+      for (let vi = 0; vi < posAttrLeaf.count; vi++) {
+        const vx = posAttrLeaf.getX(vi);
+        const vy = posAttrLeaf.getY(vi);
+        const vz = posAttrLeaf.getZ(vi);
+        const bump = 1 + 0.17 * Math.sin(vx * 3.1 + vy * 2.4) * Math.cos(vz * 2.9);
+        posAttrLeaf.setXYZ(vi, vx * bump, vy * bump * 0.86, vz * bump);
+      }
+      leafClusterGeo.computeVertexNormals();
+
+      const instTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.42, 2.8, 8));
+      const instBranchGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.17, 1.9, 6));
+      const instBarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c402c, roughness: 0.94 }));
+      const instShadeLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }));
+      const instMidLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 }));
+      const instSunLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.68 }));
+
+      // 1 trunk + 3 forked limbs + 1 deep-shade core + 4 lush mid-canopy lobes + 4 sunlit outer leaf tufts = 9 leaf clusters per tree!
+      const trunksInst = new THREE.InstancedMesh(instTrunkGeo, instBarkMat, treeCount);
+      const branchesInst = new THREE.InstancedMesh(instBranchGeo, instBarkMat, treeCount * 3);
+      const shadeCanopyInst = new THREE.InstancedMesh(leafClusterGeo, instShadeLeafMat, treeCount);
+      const midCanopyInst = new THREE.InstancedMesh(leafClusterGeo, instMidLeafMat, treeCount * 4);
+      const sunCanopyInst = new THREE.InstancedMesh(leafClusterGeo, instSunLeafMat, treeCount * 4);
+      shadeCanopyInst.castShadow = !isSoftwareGl;
+      midCanopyInst.castShadow = !isSoftwareGl;
+
+      broadleafSpecs.forEach(([tx, ty, tz, sc, kind], idx) => {
+        const yaw = (idx * 2.13) % (Math.PI * 2);
+        const hueShift = ((idx % 7) - 3) * 0.011;
+
+        // Tapered bark trunk
+        _dummyObj.position.set(tx, ty + 1.4 * sc, tz);
+        _dummyObj.rotation.set(0, yaw, 0);
+        _dummyObj.scale.set(sc, sc, sc);
+        _dummyObj.updateMatrix();
+        trunksInst.setMatrixAt(idx, _dummyObj.matrix);
+
+        // 3 angled wooden limbs forking up into the crown
+        for (let b = 0; b < 3; b++) {
+          const bAng = yaw + (b * Math.PI * 2) / 3;
+          _dummyObj.position.set(
+            tx + Math.cos(bAng) * 0.45 * sc,
+            ty + 2.75 * sc,
+            tz + Math.sin(bAng) * 0.45 * sc,
+          );
+          _dummyObj.rotation.set(Math.sin(bAng) * 0.55, bAng, -Math.cos(bAng) * 0.55);
+          _dummyObj.scale.set(sc, sc, sc);
+          _dummyObj.updateMatrix();
+          branchesInst.setMatrixAt(idx * 3 + b, _dummyObj.matrix);
+        }
+
+        // Deep forest shade core cluster
+        _dummyObj.position.set(tx, ty + 3.45 * sc, tz);
+        _dummyObj.rotation.set(0.2, yaw, 0.15);
+        _dummyObj.scale.set(sc * 1.48, sc * 1.18, sc * 1.48);
+        _dummyObj.updateMatrix();
+        shadeCanopyInst.setMatrixAt(idx, _dummyObj.matrix);
+        shadeCanopyInst.setColorAt(
+          idx,
+          _tempColor.setHex(0x14532d).offsetHSL(hueShift, 0.03, 0.02),
+        );
+
+        // 4 rich mid-canopy overlapping leaf lobes surrounding the crown
+        const midBaseHex =
+          kind === 'violet' ? 0x227947 : kind === 'flame' ? 0x1e8244 : 0x15803d;
+        for (let m = 0; m < 4; m++) {
+          const a = yaw + (m * Math.PI) / 2 + 0.3;
+          const r = 1.22 * sc;
+          const my = ty + (3.65 + (m % 2) * 0.42) * sc;
+          _dummyObj.position.set(tx + Math.cos(a) * r, my, tz + Math.sin(a) * r);
+          _dummyObj.rotation.set(m * 0.7, a, m * 0.4);
+          _dummyObj.scale.set(sc * 1.18, sc * 0.96, sc * 1.18);
+          _dummyObj.updateMatrix();
+          midCanopyInst.setMatrixAt(idx * 4 + m, _dummyObj.matrix);
+          midCanopyInst.setColorAt(
+            idx * 4 + m,
+            _tempColor.setHex(midBaseHex).offsetHSL(hueShift + m * 0.006, 0.05, 0.03),
+          );
+        }
+
+        // 4 sunlit upper & outer young-leaf clusters (with occasional Bằng lăng violet / Phượng crimson blossom tips!)
+        const sunBaseHex =
+          kind === 'violet' ? 0xa855f7 : kind === 'flame' ? 0xef4444 : 0x22c55e;
+        for (let u = 0; u < 4; u++) {
+          const a = yaw + (u * Math.PI) / 2 + 1.05;
+          const r = (u === 0 ? 0.25 : 0.92) * sc;
+          const uy = ty + (u === 0 ? 4.95 : 4.45 + (u % 2) * 0.35) * sc;
+          _dummyObj.position.set(tx + Math.cos(a) * r, uy, tz + Math.sin(a) * r);
+          _dummyObj.rotation.set(u * 0.5, a, u * 0.8);
+          _dummyObj.scale.set(sc * 0.92, sc * 0.78, sc * 0.92);
+          _dummyObj.updateMatrix();
+          sunCanopyInst.setMatrixAt(idx * 4 + u, _dummyObj.matrix);
+          const tipHex = kind !== 'green' && u % 2 === 0 ? sunBaseHex : 0x4ade80;
+          sunCanopyInst.setColorAt(
+            idx * 4 + u,
+            _tempColor.setHex(tipHex).offsetHSL(hueShift, 0.04, u === 0 ? 0.04 : 0),
+          );
+        }
+      });
+
+      for (const inst of [trunksInst, branchesInst, shadeCanopyInst, midCanopyInst, sunCanopyInst]) {
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+      }
+      greeneryGroup.add(trunksInst, branchesInst, shadeCanopyInst, midCanopyInst, sunCanopyInst);
+
+      // Manicured leafy garden shrubs around Hòn non bộ fountain & clinical courtyards
+      const shrubSpecs: [number, number, number][] = [
+        [-13.5, 79.5, 0.78], [3.5, 79.5, 0.78], [-5, 71.2, 0.72], [-5, 87.8, 0.72],
+        [-11.5, 73.5, 0.65], [1.5, 73.5, 0.65], [-11.5, 85.5, 0.65], [1.5, 85.5, 0.65],
+        [26, 56, 0.82], [32, 56, 0.82], [38, 56, 0.82], [26, 69, 0.8], [38, 69, 0.8],
+        [-18, 22, 0.75], [8, 22, 0.75], [-18, 2, 0.75], [8, 2, 0.75],
+        [-42, 85, 0.76], [28, 85, 0.76], [42, 85, 0.76],
+      ];
+      const shrubInst = new THREE.InstancedMesh(leafClusterGeo, instMidLeafMat, shrubSpecs.length);
+      shrubSpecs.forEach(([sx, sz, sc], si) => {
+        _dummyObj.position.set(sx, 0.58 * sc, sz);
+        _dummyObj.rotation.set(0, si * 1.2, 0);
+        _dummyObj.scale.set(sc * 1.15, sc * 0.68, sc * 1.15);
+        _dummyObj.updateMatrix();
+        shrubInst.setMatrixAt(si, _dummyObj.matrix);
+        shrubInst.setColorAt(si, _tempColor.setHex(si % 3 === 0 ? 0x16a34a : 0x15803d));
+      });
+      shrubInst.instanceMatrix.needsUpdate = true;
+      if (shrubInst.instanceColor) shrubInst.instanceColor.needsUpdate = true;
+      shrubInst.computeBoundingSphere();
+      greeneryGroup.add(shrubInst);
+
       scene.add(greeneryGroup);
 
       // ================================================================
-      // 7. MAP-PROJECTED 3D ENTRANCE ROUTE VISUALIZATION + GUIDE AMBULANCE
+      // 7. ANIMATED GLOWING 3D SHADER ROUTE TUBE + CHEVRON RIBBON + GUIDE AMBULANCE
       // ================================================================
       const routeGroup = new THREE.Group();
       scene.add(routeGroup);
@@ -1598,7 +1877,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         new THREE.MeshBasicMaterial({
           map: extChevronTex,
           transparent: true,
-          opacity: 0.94,
+          opacity: 0.82,
           depthWrite: false,
           polygonOffset: true,
           polygonOffsetFactor: -4,
@@ -1608,19 +1887,64 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         new THREE.MeshBasicMaterial({
           map: intChevronTex,
           transparent: true,
-          opacity: 0.96,
+          opacity: 0.85,
           depthWrite: false,
           polygonOffset: true,
           polygonOffsetFactor: -4,
         }),
       );
 
+      // Custom GLSL Animated Glowing Shader Tube for Apple Maps / Digital Twin navigation beam!
+      const glowTubeMat = trackMat(
+        new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uColorStart: { value: new THREE.Color(0x0ea5e9) },
+            uColorEnd: { value: new THREE.Color(0xf43f5e) },
+            uPulseColor: { value: new THREE.Color(0xffffff) },
+            uSplitT: { value: 0.55 },
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform vec3 uColorStart;
+            uniform vec3 uColorEnd;
+            uniform vec3 uPulseColor;
+            uniform float uSplitT;
+            varying vec2 vUv;
+
+            void main() {
+              float segMix = smoothstep(uSplitT - 0.04, uSplitT + 0.04, vUv.x);
+              vec3 baseCol = mix(uColorStart, uColorEnd, segMix);
+
+              // Flowing luminous energy chevrons along the tube length (vUv.x)
+              float flow = fract(vUv.x * 18.0 - uTime * 1.45);
+              float pulse = smoothstep(0.18, 0.55, flow) * (1.0 - smoothstep(0.55, 0.92, flow));
+
+              // Soft Fresnel-like rim highlight across tube circumference (vUv.y)
+              float core = 0.72 + 0.28 * sin(vUv.y * 6.28318);
+              vec3 finalCol = mix(baseCol, uPulseColor, pulse * 0.72) * core;
+              float alpha = 0.78 + pulse * 0.2;
+              gl_FragColor = vec4(finalCol, alpha);
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+
       const beaconRingMat = trackMat(
         new THREE.MeshBasicMaterial({
-          color: 0xdc2626,
+          color: 0xe11d48,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.84,
         }),
       );
       const gateRingMat = trackMat(
@@ -1628,7 +1952,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           color: 0x0284c7,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.84,
         }),
       );
 
@@ -1639,6 +1963,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       let activeCurve: THREE.CatmullRomCurve3 | null = null;
       let vehicleProgress = 0;
       let routeDynamicMeshes: THREE.Mesh[] = [];
+      let destHaloRing: THREE.Mesh | null = null;
 
       const rebuildRouteVisual = (route: CombinedEntranceRoute | null) => {
         for (const m of routeDynamicMeshes) {
@@ -1647,6 +1972,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         }
         routeDynamicMeshes = [];
         activeCurve = null;
+        destHaloRing = null;
         guideVehicle.visible = false;
 
         if (!route || route.local3DPath.length < 2) return;
@@ -1657,7 +1983,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
         if (extRaw.length >= 2) {
           const extSmooth = sampleSmoothPath(extRaw, 6);
-          const { geometry } = createPathRibbonGeometry(extSmooth, 4.4, 0.34);
+          const { geometry } = createPathRibbonGeometry(extSmooth, 4.0, 0.34);
           const extMesh = new THREE.Mesh(geometry, extRibbonMat);
           extMesh.renderOrder = 6;
           routeGroup.add(extMesh);
@@ -1666,11 +1992,25 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
         if (intRaw.length >= 2) {
           const intSmooth = sampleSmoothPath(intRaw, 6);
-          const { geometry } = createPathRibbonGeometry(intSmooth, 3.8, 0.36);
+          const { geometry } = createPathRibbonGeometry(intSmooth, 3.4, 0.36);
           const intMesh = new THREE.Mesh(geometry, intRibbonMat);
           intMesh.renderOrder = 7;
           routeGroup.add(intMesh);
           routeDynamicMeshes.push(intMesh);
+        }
+
+        // Elevated glowing 3D Shader Tube curving smoothly over the route
+        const tubePts = sampleSmoothPath(route.local3DPath, 5).map(
+          (p) => new THREE.Vector3(p.x, 1.35, p.z),
+        );
+        if (tubePts.length >= 2) {
+          const tubeCurve = new THREE.CatmullRomCurve3(tubePts, false, 'centripetal', 0.25);
+          const tubeGeo = new THREE.TubeGeometry(tubeCurve, Math.min(180, tubePts.length * 2), 0.52, 8, false);
+          glowTubeMat.uniforms.uSplitT.value = splitIdx / Math.max(1, route.local3DPath.length - 1);
+          const tubeMesh = new THREE.Mesh(tubeGeo, glowTubeMat);
+          tubeMesh.renderOrder = 8;
+          routeGroup.add(tubeMesh);
+          routeDynamicMeshes.push(tubeMesh);
         }
 
         // Gate entry ring marker
@@ -1681,21 +2021,22 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         routeGroup.add(gateRing);
         routeDynamicMeshes.push(gateRing);
 
-        // Destination drop-off beacon ring + vertical pin
+        // Destination drop-off pulsing beacon ring + vertical glowing pin
         const destPt = route.local3DPath[route.local3DPath.length - 1];
-        const destRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 4.4, 32), beaconRingMat);
+        const destRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 4.6, 32), beaconRingMat);
         destRing.rotation.x = -Math.PI / 2;
-        destRing.position.set(destPt.x, 0.4, destPt.z);
+        destRing.position.set(destPt.x, 0.42, destPt.z);
         routeGroup.add(destRing);
         routeDynamicMeshes.push(destRing);
+        destHaloRing = destRing;
 
-        const pinPole = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 12, 10), beaconRingMat);
-        pinPole.position.set(destPt.x, 6.4, destPt.z);
+        const pinPole = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 12.5, 10), beaconRingMat);
+        pinPole.position.set(destPt.x, 6.6, destPt.z);
         routeGroup.add(pinPole);
         routeDynamicMeshes.push(pinPole);
 
-        const pinHead = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), beaconRingMat);
-        pinHead.position.set(destPt.x, 12.8, destPt.z);
+        const pinHead = new THREE.Mesh(new THREE.SphereGeometry(1.45, 16, 12), beaconRingMat);
+        pinHead.position.set(destPt.x, 13.2, destPt.z);
         routeGroup.add(pinHead);
         routeDynamicMeshes.push(pinHead);
 
@@ -1751,15 +2092,83 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       let frameId = 0;
       let isFlying = false;
       let isAnimatingDrive = false;
+      let isCinemaFlyover = false;
+      let cinemaStartMs = 0;
+      let cinemaDurationMs = 12000;
+      let isRaining = false;
       let disposed = false;
       let renderBusy = false;
       let renderDirty = false;
       let lastTickTime = performance.now();
+      let shaderElapsed = 0;
+      let lastCameraEmit = 0;
+
+      // Smooth Catmull-Rom 3D Cinema Drone path showcasing Cổng số 1, open-roof blocks, lush trees & Sông Đà
+      const cinemaPosCurve = new THREE.CatmullRomCurve3(
+        [
+          new THREE.Vector3(-125, 62, 165),
+          new THREE.Vector3(-35, 42, 128),
+          new THREE.Vector3(68, 48, 86),
+          new THREE.Vector3(96, 68, -42),
+          new THREE.Vector3(-18, 92, -108),
+          new THREE.Vector3(-118, 76, 38),
+          new THREE.Vector3(-125, 62, 165),
+        ],
+        false,
+        'catmullrom',
+        0.5,
+      );
+      const cinemaLookCurve = new THREE.CatmullRomCurve3(
+        [
+          new THREE.Vector3(0, 10, 12),
+          new THREE.Vector3(4, 14, 18),
+          new THREE.Vector3(10, 12, 0),
+          new THREE.Vector3(2, 12, -14),
+          new THREE.Vector3(-8, 10, 4),
+          new THREE.Vector3(-6, 12, 18),
+          new THREE.Vector3(0, 10, 12),
+        ],
+        false,
+        'catmullrom',
+        0.5,
+      );
+
+      const emitCameraSync = (force = false) => {
+        const now = performance.now();
+        if (!force && now - lastCameraEmit < 110) return;
+        lastCameraEmit = now;
+        const cb = onCameraChangeRef.current;
+        if (!cb) return;
+        const geo = localToLatLng(controls.target.x, controls.target.z);
+        const azimuthRad = Math.atan2(
+          camera.position.x - controls.target.x,
+          camera.position.z - controls.target.z,
+        );
+        // Campus frontage faces NW (+Z ≈ 325° geographic bearing)
+        const bearingDeg = ((azimuthRad * 180) / Math.PI + 360) % 360;
+        const distance = camera.position.distanceTo(controls.target);
+        cb({ lat: geo.lat, lng: geo.lng, bearingDeg, distance });
+      };
+
+      const onContextLost = (e: Event) => {
+        e.preventDefault();
+        disposed = true;
+        cancelAnimationFrame(frameId);
+        clearTimeout(frameId);
+      };
+      const onContextRestored = () => {
+        disposed = false;
+        requestRender();
+      };
+      renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+      renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
 
       controls.addEventListener('start', () => {
         isFlying = false;
+        isCinemaFlyover = false;
       });
       controls.addEventListener('change', () => {
+        emitCameraSync(false);
         requestRender();
       });
 
@@ -1793,17 +2202,19 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         const now = performance.now();
         const dt = Math.min(0.08, (now - lastTickTime) / 1000);
         lastTickTime = now;
+        shaderElapsed += dt;
 
         let needsMoreFrames = false;
 
-        // Smooth camera fly-to (snappy convergence on software WebGL so presets settle immediately)
+        // Smooth exponential-damping camera fly-to
         if (isFlying) {
           if (isSoftwareGl) {
             camera.position.copy(_camTargetPos);
             controls.target.copy(_camTargetLook);
             isFlying = false;
+            emitCameraSync(true);
           } else {
-            const alpha = 1 - Math.exp(-6.0 * dt);
+            const alpha = 1 - Math.exp(-6.2 * dt);
             camera.position.lerp(_camTargetPos, alpha);
             controls.target.lerp(_camTargetLook, alpha);
             if (
@@ -1813,16 +2224,23 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
               camera.position.copy(_camTargetPos);
               controls.target.copy(_camTargetLook);
               isFlying = false;
+              emitCameraSync(true);
             } else {
               needsMoreFrames = true;
             }
           }
         }
 
-        // Scroll chevron route textures & move guide vehicle when driving or on GPU
+        // Scroll glowing 3D shader tube + chevron ribbons + guide ambulance
         if (activeCurve && (isAnimatingDrive || !isSoftwareGl)) {
+          glowTubeMat.uniforms.uTime.value = shaderElapsed;
           extChevronTex.offset.x -= dt * 1.15;
           intChevronTex.offset.x -= dt * 1.15;
+
+          if (destHaloRing) {
+            const s = 1 + 0.16 * Math.sin(shaderElapsed * 3.8);
+            destHaloRing.scale.set(s, s, 1);
+          }
 
           const speed = isAnimatingDrive ? 0.085 : 0.04;
           vehicleProgress += dt * speed;
@@ -1841,7 +2259,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           guideVehicle.position.copy(_scratchVec);
           guideVehicle.lookAt(_scratchNext.x, _scratchVec.y, _scratchNext.z);
 
-          // In "Mô phỏng lái xe vào 3D" mode, chase-camera glides behind the vehicle!
           if (isAnimatingDrive) {
             _scratchDir.subVectors(_scratchNext, _scratchVec).normalize();
             _camTargetPos
@@ -1858,6 +2275,44 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           }
 
           needsMoreFrames = true;
+        }
+
+        // Animate 3D falling rain particles when weatherEffect === 'rain'
+        if (isRaining && !isSoftwareGl) {
+          const posAttr = rainGeo.getAttribute('position') as THREE.BufferAttribute;
+          const arr = posAttr.array as Float32Array;
+          const fall = 95 * dt;
+          for (let i = 0; i < RAIN_COUNT; i++) {
+            const idx = i * 6;
+            arr[idx + 1] -= fall;
+            arr[idx + 4] -= fall;
+            if (arr[idx + 1] < 0.5) {
+              const resetY = 128 + (i % 24);
+              arr[idx + 1] = resetY;
+              arr[idx + 4] = resetY - 3.6;
+            }
+          }
+          posAttr.needsUpdate = true;
+          needsMoreFrames = true;
+        }
+
+        // Smooth 3D Cinema Drone Flyover (for live WebM 3D video recording)
+        if (isCinemaFlyover) {
+          const elapsed = now - cinemaStartMs;
+          const rawT = Math.min(1, elapsed / Math.max(2000, cinemaDurationMs));
+          // Ease-in-out cubic for cinematic acceleration/deceleration
+          const easedT =
+            rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+          cinemaPosCurve.getPointAt(easedT, _scratchVec);
+          cinemaLookCurve.getPointAt(easedT, _scratchNext);
+          camera.position.copy(_scratchVec);
+          controls.target.copy(_scratchNext);
+          if (rawT >= 1) {
+            isCinemaFlyover = false;
+            emitCameraSync(true);
+          } else {
+            needsMoreFrames = true;
+          }
         }
 
         controls.update();
@@ -1886,7 +2341,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         frameId = requestAnimationFrame(stepFrame);
       }
 
-      // Resize observer for Split View <-> Full 3D transitions!
       const resizeObserver = new ResizeObserver(() => {
         if (!container || disposed) return;
         const nw = container.clientWidth;
@@ -1899,7 +2353,109 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       });
       resizeObserver.observe(container);
 
-      satRenderTrigger = () => {
+      const applyAtmosphere = (mode: LightingMode3D, weather: Weather3DEffect) => {
+        isRaining = weather === 'rain';
+        rainSystem.visible = isRaining;
+
+        // Compute sun direction for physical Sky shader
+        const sunVec = new THREE.Vector3();
+        let fogColorHex = 0xcfe4fa;
+        let baseFogDensity = 0.00095;
+
+        if (mode === 'night') {
+          physicalSky.visible = false;
+          skyDome.visible = true;
+          skyDomeMat.map = skyTextures.night;
+          skyDomeMat.needsUpdate = true;
+          nightStars.visible = weather === 'clear';
+          fogColorHex = 0x081020;
+          baseFogDensity = 0.00135;
+
+          scene.environmentIntensity = 0.14;
+          sunLight.color.setHex(0x60a5fa);
+          sunLight.intensity = 0.28;
+          sunLight.position.set(-120, 190, 140);
+          hemiLight.color.setHex(0x1e3a8a);
+          hemiLight.groundColor.setHex(0x090e1c);
+          hemiLight.intensity = 0.22;
+          renderer.toneMappingExposure = 0.92;
+
+          // Illuminate warm hospital windows, street lamps, emergency signs & skybridges!
+          for (const em of nightEmissiveMaterials) em.emissiveIntensity = 2.05;
+          emergencySignMat.emissiveIntensity = 2.5;
+          bridgeWallMat.emissiveIntensity = 0.58;
+          lampBulbMat.emissiveIntensity = 3.8;
+          nightPointLights.forEach((pl, i) => {
+            pl.intensity = i === 2 ? 44 : 34;
+          });
+        } else if (mode === 'golden') {
+          physicalSky.visible = true;
+          skyDome.visible = false;
+          nightStars.visible = false;
+
+          const phi = THREE.MathUtils.degToRad(90 - 7.5);
+          const theta = THREE.MathUtils.degToRad(138);
+          sunVec.setFromSphericalCoords(1, phi, theta);
+          skyUniforms['sunPosition'].value.copy(sunVec);
+          skyUniforms['rayleigh'].value = 2.6;
+          skyUniforms['mieCoefficient'].value = 0.018;
+
+          scene.environmentIntensity = 0.58;
+          fogColorHex = 0xf4cfa5;
+          baseFogDensity = 0.0011;
+          sunLight.color.setHex(0xffbe7b);
+          sunLight.intensity = 1.65;
+          sunLight.position.set(175, 88, 165);
+          hemiLight.color.setHex(0xffe0b8);
+          hemiLight.groundColor.setHex(0x7c6f64);
+          hemiLight.intensity = 0.68;
+          renderer.toneMappingExposure = 1.04;
+
+          for (const em of nightEmissiveMaterials) em.emissiveIntensity = 0.55;
+          emergencySignMat.emissiveIntensity = 1.25;
+          bridgeWallMat.emissiveIntensity = 0.18;
+          lampBulbMat.emissiveIntensity = 1.65;
+          nightPointLights.forEach((pl) => {
+            pl.intensity = 10;
+          });
+        } else {
+          physicalSky.visible = true;
+          skyDome.visible = false;
+          nightStars.visible = false;
+
+          const phi = THREE.MathUtils.degToRad(90 - 44);
+          const theta = THREE.MathUtils.degToRad(215);
+          sunVec.setFromSphericalCoords(1, phi, theta);
+          skyUniforms['sunPosition'].value.copy(sunVec);
+          skyUniforms['rayleigh'].value = weather === 'clear' ? 1.55 : 0.9;
+          skyUniforms['mieCoefficient'].value = weather === 'clear' ? 0.005 : 0.022;
+
+          scene.environmentIntensity = 0.88;
+          fogColorHex = weather === 'clear' ? 0xd4e8fa : weather === 'mist' ? 0xdce6ee : 0xc6d4e2;
+          baseFogDensity = 0.00088;
+          sunLight.color.setHex(weather === 'clear' ? 0xfff8ec : 0xeef4fa);
+          sunLight.intensity = weather === 'clear' ? 1.52 : weather === 'cloudy' ? 1.15 : 0.95;
+          sunLight.position.set(-140, 215, 165);
+          hemiLight.color.setHex(0xe0f2fe);
+          hemiLight.groundColor.setHex(0x9ab094);
+          hemiLight.intensity = 0.9;
+          renderer.toneMappingExposure = 1.08;
+
+          for (const em of nightEmissiveMaterials) em.emissiveIntensity = 0;
+          emergencySignMat.emissiveIntensity = 0.25;
+          bridgeWallMat.emissiveIntensity = 0;
+          lampBulbMat.emissiveIntensity = 0.25;
+          nightPointLights.forEach((pl) => {
+            pl.intensity = 0;
+          });
+        }
+
+        // Modulate FogExp2 density smoothly for Hòa Bình mountain valley mist / rain
+        const weatherMultiplier =
+          weather === 'mist' ? 2.65 : weather === 'rain' ? 1.95 : weather === 'cloudy' ? 1.3 : 1.0;
+        const finalDensity = baseFogDensity * weatherMultiplier;
+        scene.background = new THREE.Color(fogColorHex);
+        scene.fog = new THREE.FogExp2(fogColorHex, finalDensity);
         requestRender();
       };
 
@@ -1907,8 +2463,39 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       controllerRef.current = {
         flyTo: (pos, target) => {
           isAnimatingDrive = false;
+          isCinemaFlyover = false;
           _camTargetPos.set(...pos);
           _camTargetLook.set(...target);
+          isFlying = true;
+          requestRender();
+        },
+        zoomBy: (factor) => {
+          isAnimatingDrive = false;
+          isCinemaFlyover = false;
+          const offset = camera.position.clone().sub(controls.target);
+          const nextDist = THREE.MathUtils.clamp(offset.length() * factor, 32, 440);
+          offset.setLength(nextDist);
+          _camTargetPos.copy(controls.target).add(offset);
+          _camTargetLook.copy(controls.target);
+          isFlying = true;
+          requestRender();
+        },
+        resetNorth: () => {
+          isAnimatingDrive = false;
+          isCinemaFlyover = false;
+          const dist = Math.max(70, camera.position.distanceTo(controls.target));
+          _camTargetLook.copy(controls.target);
+          _camTargetPos.set(controls.target.x, controls.target.y + dist * 0.56, controls.target.z + dist * 0.82);
+          isFlying = true;
+          requestRender();
+        },
+        syncToLatLng: (lat, lng) => {
+          const loc = latLngToLocal(lat, lng);
+          if (Math.abs(loc.x) > 380 || Math.abs(loc.z) > 380) return;
+          isCinemaFlyover = false;
+          const offset = camera.position.clone().sub(controls.target);
+          _camTargetLook.set(loc.x, 4, loc.z);
+          _camTargetPos.set(loc.x + offset.x, Math.max(28, offset.y), loc.z + offset.z);
           isFlying = true;
           requestRender();
         },
@@ -1926,57 +2513,11 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           greeneryGroup.visible = visible;
           requestRender();
         },
-        setRoofCutaway: (cut) => {
-          for (const rg of roofGroups) {
-            rg.visible = !cut;
-          }
-          requestRender();
-        },
-        setRoofLabels: (visible) => {
-          for (const rl of roofLabelMeshes) {
-            rl.visible = visible;
-          }
-          requestRender();
-        },
-        setSatelliteGround: (visible) => {
-          satGroundPlane.visible = visible;
-          river.visible = !visible;
-          requestRender();
-        },
-        setLighting: (mode) => {
-          skyDomeMat.map = skyTextures[mode];
-          skyDomeMat.needsUpdate = true;
-          if (mode === 'golden') {
-            scene.background = new THREE.Color(0xf6d5b0);
-            scene.fog = new THREE.Fog(0xf6d5b0, 320, 820);
-            sunLight.color.setHex(0xffc98b);
-            sunLight.intensity = 1.65;
-            sunLight.position.set(160, 115, 170);
-            hemiLight.color.setHex(0xffe4c4);
-            hemiLight.intensity = 0.72;
-            lampBulbMat.emissiveIntensity = 1.2;
-          } else if (mode === 'night') {
-            scene.background = new THREE.Color(0x0f1f38);
-            scene.fog = new THREE.Fog(0x0f1f38, 300, 800);
-            sunLight.color.setHex(0x93c5fd);
-            sunLight.intensity = 0.62;
-            sunLight.position.set(-120, 190, 140);
-            hemiLight.color.setHex(0x3b5b8a);
-            hemiLight.intensity = 0.55;
-            lampBulbMat.emissiveIntensity = 2.6;
-          } else {
-            scene.background = new THREE.Color(0xd2e7fa);
-            scene.fog = new THREE.Fog(0xd8eaf9, 340, 860);
-            sunLight.color.setHex(0xfff7ea);
-            sunLight.intensity = 1.48;
-            sunLight.position.set(-140, 210, 165);
-            hemiLight.color.setHex(0xe0f2fe);
-            hemiLight.intensity = 0.88;
-            lampBulbMat.emissiveIntensity = 0.25;
-          }
-          requestRender();
+        setAtmosphere: (mode, weather) => {
+          applyAtmosphere(mode, weather);
         },
         setDriveMode: (active) => {
+          isCinemaFlyover = false;
           isAnimatingDrive = active && Boolean(activeCurve);
           if (isAnimatingDrive) {
             vehicleProgress = 0.02;
@@ -1988,20 +2529,31 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           renderer.render(scene, camera);
           return renderer.domElement.toDataURL('image/png');
         },
+        getCanvas: () => renderer.domElement,
+        startCinemaFlyover: (durationMs = 12000) => {
+          isAnimatingDrive = false;
+          isFlying = false;
+          cinemaDurationMs = durationMs;
+          cinemaStartMs = performance.now();
+          isCinemaFlyover = true;
+          requestRender();
+        },
+        stopCinemaFlyover: () => {
+          isCinemaFlyover = false;
+          requestRender();
+        },
       };
 
       // Sync initial props immediately
       controllerRef.current.setGreenery(showGreenery);
-      controllerRef.current.setRoofCutaway(showRoofCutaway);
-      controllerRef.current.setRoofLabels(showRoofLabels);
-      controllerRef.current.setSatelliteGround(showSatelliteGround);
-      controllerRef.current.setLighting(lightingMode);
+      controllerRef.current.setAtmosphere(lightingMode, weatherEffect);
       controllerRef.current.setSelectedBlock(selectedBlockId);
       controllerRef.current.setRoute(activeRoute);
 
       if (!isSoftwareGl) {
         renderer.compile(scene, camera);
       }
+      emitCameraSync(true);
       requestRender();
 
       return () => {
@@ -2011,11 +2563,15 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         resizeObserver.disconnect();
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         renderer.domElement.removeEventListener('pointerup', onPointerUp);
+        renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+        renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
         controls.dispose();
         for (const m of routeDynamicMeshes) m.geometry.dispose();
         for (const g of geometriesToDispose) g.dispose();
         for (const m of materialsToDispose) m.dispose();
         for (const t of texturesToDispose) t.dispose();
+        physicalSky.geometry.dispose();
+        physicalSky.material.dispose();
         renderer.dispose();
         if (renderer.domElement.parentNode === container) {
           container.removeChild(renderer.domElement);
@@ -2039,20 +2595,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
     }, [showGreenery]);
 
     useEffect(() => {
-      controllerRef.current?.setRoofCutaway(showRoofCutaway);
-    }, [showRoofCutaway]);
-
-    useEffect(() => {
-      controllerRef.current?.setRoofLabels(showRoofLabels);
-    }, [showRoofLabels]);
-
-    useEffect(() => {
-      controllerRef.current?.setSatelliteGround(showSatelliteGround);
-    }, [showSatelliteGround]);
-
-    useEffect(() => {
-      controllerRef.current?.setLighting(lightingMode);
-    }, [lightingMode]);
+      controllerRef.current?.setAtmosphere(lightingMode, weatherEffect);
+    }, [lightingMode, weatherEffect]);
 
     useEffect(() => {
       controllerRef.current?.setDriveMode(driveAlongRoute);
@@ -2062,7 +2606,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       <div
         ref={mountRef}
         data-testid="hospital-3d-viewport"
-        className="w-full h-full relative bg-[#dbeafe] cursor-grab active:cursor-grabbing"
+        className="w-full h-full relative bg-[#cfe4fa] dark:bg-slate-950 cursor-grab active:cursor-grabbing"
       />
     );
   },

@@ -1,23 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
+  CalendarCheck2,
   Camera,
   ChevronDown,
   ChevronUp,
+  CloudFog,
+  CloudRain,
   CloudSun,
   Columns2,
   Compass,
   Download,
-  Eye,
   Info,
-  Layers,
   Map as MapIcon,
+  Minus,
   Moon,
   Navigation,
-  Play,
-  Satellite,
+  Plus,
+  RotateCcw,
   Search,
+  Sparkles,
   Sun,
+  Sunset,
   Trees,
 } from 'lucide-react';
 import {
@@ -26,6 +30,11 @@ import {
   HOSPITAL_PROFILE_2026,
   type GateId,
 } from './data/hospitalData';
+import {
+  getWeatherEffectLabel,
+  mapWeatherCodeTo3DEffect,
+  type Weather3DEffect,
+} from './data/partnersData';
 import { REAL_OSM_POIS, type RealOsmPoi } from './data/realOsmContext';
 import { GUIDED_3D_TOUR_STOPS } from './data/youtubeVideos';
 import {
@@ -45,6 +54,7 @@ import {
 } from './utils/campusRouting';
 import {
   HospitalScene3D,
+  type CameraSyncInfo,
   type HospitalScene3DHandle,
   type LightingMode3D,
 } from './scene/HospitalScene3D';
@@ -52,11 +62,19 @@ import { RealMapView } from './components/RealMapView';
 import { EntranceRoutePanel } from './components/EntranceRoutePanel';
 import { BuildingInspector } from './components/BuildingInspector';
 import { DepartmentSearchModal } from './components/DepartmentSearchModal';
-import { HospitalInfoModal } from './components/HospitalInfoModal';
-import { VideoShowcaseModal } from './components/VideoShowcaseModal';
+import {
+  HospitalInfoModal,
+  type HospitalInfoTab,
+} from './components/HospitalInfoModal';
 import { GuidedTourBar } from './components/GuidedTourBar';
+import {
+  DigitalHealthModal,
+  type DigitalHealthTab,
+} from './components/DigitalHealthModal';
+import { AIStudioModal, type AIStudioTab } from './components/AIStudioModal';
 
 type ViewMode = '3d' | 'map' | 'split';
+type WeatherOverride = 'auto' | Weather3DEffect;
 
 interface CustomOrigin {
   lat: number;
@@ -71,35 +89,40 @@ export default function App() {
   const [activePreset, setActivePreset] = useState<string>('overview');
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
 
-  // 3D display toggles
+  // Dual Theme (Light / Dark Glassmorphism HUD) + 3D Atmosphere
+  const [darkMode, setDarkMode] = useState(false);
   const [showGreenery, setShowGreenery] = useState(true);
-  const [showRoofCutaway, setShowRoofCutaway] = useState(false);
-  const [showRoofLabels, setShowRoofLabels] = useState(true);
-  const [showSatelliteGround, setShowSatelliteGround] = useState(true);
   const [lightingMode, setLightingMode] = useState<LightingMode3D>('day');
+  const [weatherOverride, setWeatherOverride] = useState<WeatherOverride>('auto');
+  const [cameraBearingDeg, setCameraBearingDeg] = useState(0);
+  const [syncedMapCenter, setSyncedMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   );
 
-  // Panels, modals & guided tour
+  // Clean, streamlined panels & modals (Zero YouTube clutter)
   const [routePanelOpen, setRoutePanelOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
   const [searchOpen, setSearchOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [videoModalOpen, setVideoModalOpen] = useState(false);
-  const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
+  const [infoInitialTab, setInfoInitialTab] = useState<HospitalInfoTab>('overview');
+  const [digitalHealthOpen, setDigitalHealthOpen] = useState(false);
+  const [digitalHealthTab, setDigitalHealthTab] = useState<DigitalHealthTab>('booking');
+  const [digitalHealthBlockId, setDigitalHealthBlockId] = useState<string | null>(null);
+  const [aiStudioOpen, setAiStudioOpen] = useState(false);
+  const [aiStudioTab, setAiStudioTab] = useState<AIStudioTab>('cinema');
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
-  // Live free third-party integrations state (Open-Meteo, Overpass OSM, OSRM, Esri, Nominatim)
+  // Live free third-party integrations state (Open-Meteo, Overpass OSM, OSRM, Nominatim)
   const [weather, setWeather] = useState<LiveWeatherInfo | null>(null);
   const [osmPois, setOsmPois] = useState<RealOsmPoi[]>(REAL_OSM_POIS);
   const [serviceStatus, setServiceStatus] = useState<ThirdPartyServiceStatus>({
     osmOverpass: 'baked',
     osrmRouting: 'ready',
     openMeteo: 'loading',
-    esriSatellite: 'loading',
+    esriSatellite: 'fallback',
     nominatim: 'ready',
   });
 
@@ -114,6 +137,17 @@ export default function App() {
   const [pickingOrigin, setPickingOrigin] = useState(false);
   const [driveAlongRoute, setDriveAlongRoute] = useState(false);
   const [refreshingOsm, setRefreshingOsm] = useState(false);
+
+  // Apply Tailwind v4 `.dark` class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
+
+  // Derived 3D weather effect (auto-synced to Open-Meteo live weather code, or manual override)
+  const effectiveWeather3D: Weather3DEffect = useMemo(() => {
+    if (weatherOverride !== 'auto') return weatherOverride;
+    return mapWeatherCodeTo3DEffect(weather?.weatherCode);
+  }, [weatherOverride, weather?.weatherCode]);
 
   // Auto-connect free Open-Meteo live weather/elevation + AQI on boot
   useEffect(() => {
@@ -159,18 +193,32 @@ export default function App() {
         setSearchOpen(true);
         return;
       }
-      if (!isInput && e.key === '/' && !searchOpen && !infoOpen && !videoModalOpen) {
+      if (
+        !isInput &&
+        e.key === '/' &&
+        !searchOpen &&
+        !infoOpen &&
+        !digitalHealthOpen &&
+        !aiStudioOpen
+      ) {
         e.preventDefault();
         setSearchOpen(true);
         return;
       }
-      if (e.key === 'Escape' && tourActive && !searchOpen && !infoOpen && !videoModalOpen) {
+      if (
+        e.key === 'Escape' &&
+        tourActive &&
+        !searchOpen &&
+        !infoOpen &&
+        !digitalHealthOpen &&
+        !aiStudioOpen
+      ) {
         setTourActive(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen, infoOpen, videoModalOpen, tourActive]);
+  }, [searchOpen, infoOpen, digitalHealthOpen, aiStudioOpen, tourActive]);
 
   const handleRefreshOsmPois = () => {
     if (refreshingOsm) return;
@@ -320,9 +368,21 @@ export default function App() {
     }
   };
 
-  const handleOpenVideo = (videoId?: string) => {
-    setActiveVideoId(videoId ?? null);
-    setVideoModalOpen(true);
+  const handleOpenInfoModal = (tab: HospitalInfoTab = 'overview') => {
+    setInfoInitialTab(tab);
+    setInfoOpen(true);
+  };
+
+  const handleOpenDigitalHealth = (tab: DigitalHealthTab = 'booking', blockId?: string | null) => {
+    setDigitalHealthTab(tab);
+    setDigitalHealthBlockId(blockId ?? selectedBlockId ?? 'A2');
+    setDigitalHealthOpen(true);
+  };
+
+  const handleOpenAiStudio = (tab: AIStudioTab = 'cinema', blockId?: string | null) => {
+    if (blockId) setSelectedBlockId(blockId);
+    setAiStudioTab(tab);
+    setAiStudioOpen(true);
   };
 
   const handlePickOriginLatLng = (lat: number, lng: number) => {
@@ -354,10 +414,41 @@ export default function App() {
   };
 
   const handleCycleLighting = () => {
-    setLightingMode((m) =>
-      m === 'day' ? 'golden' : m === 'golden' ? 'night' : 'day',
-    );
+    setLightingMode((m) => {
+      const next: LightingMode3D = m === 'day' ? 'golden' : m === 'golden' ? 'night' : 'day';
+      if (next === 'night') setDarkMode(true);
+      else if (next === 'day') setDarkMode(false);
+      return next;
+    });
   };
+
+  const handleCycleWeather = () => {
+    setWeatherOverride((cur) => {
+      if (cur === 'auto') return 'mist';
+      if (cur === 'mist') return 'rain';
+      if (cur === 'rain') return 'clear';
+      return 'auto';
+    });
+  };
+
+  const handleCameraChange = useCallback(
+    (info: CameraSyncInfo) => {
+      setCameraBearingDeg(Math.round(info.bearingDeg));
+      if (viewMode === 'split') {
+        setSyncedMapCenter({ lat: info.lat, lng: info.lng });
+      }
+    },
+    [viewMode],
+  );
+
+  const handleMapCenterChange = useCallback(
+    (lat: number, lng: number) => {
+      if (viewMode === 'split') {
+        sceneRef.current?.syncToLatLng(lat, lng);
+      }
+    },
+    [viewMode],
+  );
 
   const handleCaptureImage = () => {
     const dataUrl = sceneRef.current?.captureScreenshot();
@@ -370,14 +461,16 @@ export default function App() {
 
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-slate-100 text-slate-900 select-none"
+      className="relative h-screen w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none"
       data-view-mode={viewMode}
       data-active-gate={activeRoute.gateId}
       data-destination-block={activeRoute.destinationBlockId}
       data-travel-mode={travelMode}
+      data-lighting-mode={lightingMode}
+      data-theme-mode={darkMode ? 'dark' : 'light'}
     >
       {/* ================================================================
-          MAIN VIEWPORT AREA (3D | Real GIS Map | Synchronized Split)
+          MAIN VIEWPORT AREA (3D Open-Roof Digital Twin | Real GIS Map | Synced Split)
          ================================================================ */}
       <main className="relative z-0 isolate h-full w-full flex">
         <div
@@ -385,7 +478,7 @@ export default function App() {
             viewMode === '3d'
               ? 'w-full'
               : viewMode === 'split'
-                ? 'w-1/2 border-r border-slate-300'
+                ? 'w-1/2 border-r border-slate-300 dark:border-slate-700'
                 : 'hidden'
           }`}
         >
@@ -395,18 +488,11 @@ export default function App() {
             onSelectBlock={handleSelectBlock}
             activeRoute={activeRoute}
             showGreenery={showGreenery}
-            showRoofCutaway={showRoofCutaway}
-            showRoofLabels={showRoofLabels}
-            showSatelliteGround={showSatelliteGround}
             lightingMode={lightingMode}
+            weatherEffect={effectiveWeather3D}
             driveAlongRoute={driveAlongRoute}
             onDriveFinished={() => setDriveAlongRoute(false)}
-            onSatelliteStatus={(ok) =>
-              setServiceStatus((s) => ({
-                ...s,
-                esriSatellite: ok ? 'live' : 'fallback',
-              }))
-            }
+            onCameraChange={handleCameraChange}
           />
         </div>
 
@@ -421,6 +507,9 @@ export default function App() {
               onSelectBlock={(id) => {
                 setSelectedBlockId(id);
                 setDestinationBlockId(id);
+                if (viewMode === 'split') {
+                  sceneRef.current?.focusBlock(id);
+                }
               }}
               activeRoute={activeRoute}
               activeGate={activeRoute.gateId}
@@ -429,59 +518,61 @@ export default function App() {
               onPickOriginLatLng={handlePickOriginLatLng}
               osmPois={osmPois}
               compact={viewMode === 'split'}
+              syncedCenter={viewMode === 'split' ? syncedMapCenter : null}
+              onMapCenterChange={handleMapCenterChange}
             />
           </div>
         )}
       </main>
 
       {/* ================================================================
-          ELEVATED ARCHITECTURAL TOP BAR (CLEAN HIERARCHY, ZERO CLUTTER)
+          CLEAN FLOATING GLASSMORPHISM TOP HUD (UNCLUTTERED)
          ================================================================ */}
-      <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-3.5 sm:left-4 sm:right-4 z-[900] flex items-start justify-between gap-2.5">
-        {/* Zone 1: Brand + Live Environment Trigger */}
-        <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 sm:px-3.5 shadow-sm">
+      <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-3.5 sm:left-4 sm:right-4 z-[900] flex items-start justify-between gap-2">
+        {/* Zone 1: Brand + Live Weather & Hospital Profile Trigger */}
+        <div className="pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-2.5 py-2 sm:px-3.5 shadow-lg">
           <button
             type="button"
-            onClick={() => setInfoOpen(true)}
-            className="min-w-0 text-left group"
-            title="Xem hồ sơ thực tế 12/2026 & lịch sử 78 năm"
+            onClick={() => handleOpenInfoModal('overview')}
+            className="min-w-0 shrink text-left group"
+            title="Xem hồ sơ 12/2026, mạng lưới đối tác tuyến Trung ương & lịch sử bệnh viện"
           >
-            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap group-hover:text-sky-800 transition-colors">
-              <span className="sm:hidden">BVĐK Hòa Bình</span>
+            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">
+              <span className="sm:hidden">BVĐK HB</span>
               <span className="hidden sm:inline">{HOSPITAL_PROFILE_2026.officialName}</span>
             </h1>
-            <p className="hidden sm:block mt-0.5 text-[11px] font-medium text-slate-500 whitespace-nowrap">
-              33 khối · 45 khoa · Đường Cù Chính Lan · 12/2026
+            <p className="hidden sm:block mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+              33 khối mở mái 3D · 45 khoa · Đối tác & Hồ sơ 2026
             </p>
           </button>
 
-          <div className="hidden md:block h-7 w-px bg-slate-200" />
+          <div className="hidden md:block h-7 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
 
           <button
             type="button"
-            onClick={() => setInfoOpen(true)}
-            title="Xem hồ sơ 12/2026, thời tiết Open-Meteo & lịch sử bệnh viện"
-            className="hidden md:flex items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors whitespace-nowrap tabular-nums"
+            onClick={() => handleOpenInfoModal('overview')}
+            title="Thời tiết & AQI Open-Meteo trực tiếp (đồng bộ bầu trời 3D)"
+            className="hidden md:flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors whitespace-nowrap tabular-nums"
           >
             {weather ? (
               <>
-                <CloudSun className="h-3.5 w-3.5 text-sky-700" />
+                <CloudSun className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
                 <span>{weather.temperatureC}°C</span>
                 {weather.usAqi != null && (
-                  <span className="text-slate-400">· AQI {weather.usAqi}</span>
+                  <span className="text-slate-400 dark:text-slate-500">· AQI {weather.usAqi}</span>
                 )}
               </>
             ) : (
               <>
-                <Info className="h-3.5 w-3.5 text-sky-700" />
+                <Info className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
                 <span>Hồ sơ 2026</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Zone 2 & 3: View Mode Switcher + Media, Tour, Routing, Search */}
-        <div className="pointer-events-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+        {/* Zone 2: Airy, Focused Action Cluster (No YouTube clutter) */}
+        <div className="pointer-events-auto flex shrink-0 items-center justify-end gap-1.5">
           {/* Compact mobile 3D <-> Map toggle */}
           <button
             type="button"
@@ -490,7 +581,7 @@ export default function App() {
               setDriveAlongRoute(false);
             }}
             aria-label={viewMode === 'map' ? 'Chuyển sang mô hình 3D' : 'Chuyển sang bản đồ thực tế'}
-            className="flex md:hidden items-center gap-1 rounded-2xl border border-slate-200/90 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 shadow-sm whitespace-nowrap"
+            className="flex md:hidden items-center gap-1 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-lg whitespace-nowrap"
           >
             {viewMode === 'map' ? (
               <>
@@ -507,15 +598,15 @@ export default function App() {
 
           <nav
             aria-label="Chế độ hiển thị"
-            className="hidden md:flex items-center gap-0.5 rounded-2xl border border-slate-200/90 bg-white p-1 shadow-sm"
+            className="hidden md:flex items-center gap-0.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl p-1 shadow-lg"
           >
             <button
               type="button"
               onClick={() => setViewMode('3d')}
               className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 viewMode === '3d'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Box className="h-3.5 w-3.5" />
@@ -530,8 +621,8 @@ export default function App() {
               }}
               className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'map'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <MapIcon className="h-3.5 w-3.5" />
@@ -542,8 +633,8 @@ export default function App() {
               onClick={() => setViewMode('split')}
               className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 viewMode === 'split'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Columns2 className="h-3.5 w-3.5" />
@@ -551,30 +642,27 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Official YouTube Videos Button */}
+          {/* AI Studio & Live 3D Drone Video Recorder */}
           <button
             type="button"
-            aria-label="Video YouTube giới thiệu bệnh viện"
-            onClick={() => handleOpenVideo()}
-            className="flex items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-800 shadow-sm whitespace-nowrap transition-colors hover:bg-slate-50"
+            aria-label="AI Studio và Quay Video 3D"
+            onClick={() => handleOpenAiStudio('cinema')}
+            className="flex items-center gap-1.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-lg whitespace-nowrap transition-colors hover:bg-white dark:hover:bg-slate-800"
           >
-            <Play className="h-3.5 w-3.5 fill-red-600 text-red-600" />
-            <span className="sm:hidden">Video</span>
-            <span className="hidden sm:inline">Video YouTube</span>
+            <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+            <span className="hidden sm:inline">AI & Quay 3D</span>
+            <span className="sm:hidden">AI 3D</span>
           </button>
 
-          {/* 3D Guided Tour Toggle */}
+          {/* Digital Health / Appointment Booking */}
           <button
             type="button"
-            onClick={handleToggleTour}
-            className={`hidden sm:flex items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-semibold whitespace-nowrap shadow-sm transition-colors ${
-              tourActive
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-200/90 bg-white text-slate-800 hover:bg-slate-50'
-            }`}
+            aria-label="Đặt lịch khám và Y tế số"
+            onClick={() => handleOpenDigitalHealth('booking')}
+            className="hidden sm:flex items-center gap-1.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-lg whitespace-nowrap transition-colors hover:bg-white dark:hover:bg-slate-800"
           >
-            <Compass className="h-3.5 w-3.5" />
-            <span>Tham quan 3D</span>
+            <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Đặt lịch</span>
           </button>
 
           {/* Entrance Route Panel Toggle (Primary Accent CTA) */}
@@ -582,10 +670,10 @@ export default function App() {
             type="button"
             aria-label="Đường vào bệnh viện"
             onClick={() => setRoutePanelOpen((v) => !v)}
-            className={`flex items-center gap-1.5 rounded-2xl border px-2.5 sm:px-3 py-2 text-xs font-semibold whitespace-nowrap shadow-sm transition-colors ${
+            className={`flex items-center gap-1.5 rounded-2xl border px-2.5 sm:px-3 py-2 text-xs font-semibold whitespace-nowrap shadow-lg backdrop-blur-xl transition-colors ${
               routePanelOpen
-                ? 'border-sky-700 bg-sky-700 text-white'
-                : 'border-slate-200/90 bg-white text-slate-800 hover:bg-slate-50'
+                ? 'border-sky-600 bg-sky-700 text-white'
+                : 'border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800'
             }`}
           >
             <Navigation className="h-3.5 w-3.5" />
@@ -596,17 +684,124 @@ export default function App() {
           <button
             type="button"
             aria-label="Tra cứu khoa phòng"
+            title="Tra cứu khoa phòng (phím /)"
             onClick={() => setSearchOpen(true)}
-            className="flex items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-800 shadow-sm whitespace-nowrap transition-colors hover:bg-slate-50"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl text-slate-700 dark:text-slate-200 shadow-lg transition-colors hover:bg-white dark:hover:bg-slate-800"
           >
-            <Search className="h-3.5 w-3.5 text-slate-500" />
-            <span className="hidden xl:inline">Tra cứu khoa</span>
+            <Search className="h-4 w-4" />
+          </button>
+
+          {/* Light / Dark Glassmorphism Theme Toggle */}
+          <button
+            type="button"
+            aria-label={darkMode ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+            title={darkMode ? 'Chế độ Sáng (Light Mode)' : 'Chế độ Tối (Dark Mode)'}
+            onClick={() => setDarkMode((d) => !d)}
+            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl text-slate-700 dark:text-amber-300 shadow-lg transition-colors hover:bg-white dark:hover:bg-slate-800"
+          >
+            {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
         </div>
       </header>
 
       {/* ================================================================
-          COLLAPSIBLE 3D BOTTOM CONTROL DOCK (UNIFIED ARCHITECTURAL PALETTE)
+          COMPACT VISUAL 3D NAVIGATION & ATMOSPHERE TOOL CLUSTER (LEFT RAIL)
+         ================================================================ */}
+      {viewMode !== 'map' && (
+        <aside
+          aria-label="Công cụ điều hướng 3D trực quan"
+          className="fixed top-20 left-3.5 sm:left-4 z-[830] hidden sm:flex flex-col items-center gap-1.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/88 dark:bg-slate-900/86 backdrop-blur-xl p-1.5 shadow-lg"
+        >
+          {/* Interactive Compass */}
+          <button
+            type="button"
+            onClick={() => sceneRef.current?.resetNorth()}
+            title="La bàn 3D — Nhấn để quay thẳng hướng Bắc"
+            aria-label="La bàn 3D quay về hướng Bắc"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <div
+              className="relative flex h-6 w-6 items-center justify-center transition-transform duration-150"
+              style={{ transform: `rotate(${-cameraBearingDeg}deg)` }}
+            >
+              <span className="absolute -top-0.5 h-2.5 w-1 rounded-t-full bg-red-600" />
+              <span className="absolute -bottom-0.5 h-2.5 w-1 rounded-b-full bg-slate-400 dark:bg-slate-500" />
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" />
+            </div>
+          </button>
+
+          <div className="h-px w-6 bg-slate-200 dark:bg-slate-700" />
+
+          <button
+            type="button"
+            onClick={() => sceneRef.current?.zoomIn()}
+            title="Phóng to 3D"
+            aria-label="Phóng to mô hình 3D"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => sceneRef.current?.zoomOut()}
+            title="Thu nhỏ 3D"
+            aria-label="Thu nhỏ mô hình 3D"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectPreset('overview')}
+            title="Đặt lại góc nhìn Toàn cảnh"
+            aria-label="Đặt lại góc nhìn Toàn cảnh"
+            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+
+          <div className="h-px w-6 bg-slate-200 dark:bg-slate-700" />
+
+          {/* Guided 3D Tour Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleTour}
+            title="Tham quan khuôn viên 3D theo từng điểm dừng"
+            aria-label="Tham quan khuôn viên 3D"
+            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors ${
+              tourActive
+                ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Compass className="h-4 w-4" />
+          </button>
+
+          {/* Weather 3D atmosphere cycle */}
+          <button
+            type="button"
+            onClick={handleCycleWeather}
+            title={`Thời tiết 3D (${weatherOverride === 'auto' ? 'Tự động Open-Meteo' : 'Mô phỏng'}): ${getWeatherEffectLabel(effectiveWeather3D)} — Nhấn để chuyển`}
+            aria-label="Chuyển hiệu ứng thời tiết 3D"
+            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors ${
+              effectiveWeather3D === 'rain' || effectiveWeather3D === 'mist'
+                ? 'bg-sky-100 dark:bg-sky-900/70 text-sky-700 dark:text-sky-300'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {effectiveWeather3D === 'rain' ? (
+              <CloudRain className="h-4 w-4" />
+            ) : effectiveWeather3D === 'mist' ? (
+              <CloudFog className="h-4 w-4" />
+            ) : (
+              <CloudSun className="h-4 w-4" />
+            )}
+          </button>
+        </aside>
+      )}
+
+      {/* ================================================================
+          CLEAN COLLAPSIBLE 3D BOTTOM CONTROL DOCK (NO ROOF / SATELLITE TOGGLES)
          ================================================================ */}
       {viewMode !== 'map' && (
         <div
@@ -619,7 +814,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setDockCollapsed((v) => !v)}
-            className="mb-1.5 flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-600 shadow-xs hover:text-slate-900"
+            className="mb-1.5 flex items-center gap-1 rounded-full border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shadow-xs hover:text-slate-900 dark:hover:text-white"
           >
             {dockCollapsed ? (
               <>
@@ -636,7 +831,7 @@ export default function App() {
 
           {!dockCollapsed && (
             <div
-              className={`hb-scroll flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-slate-200/90 bg-white p-1 shadow-lg ${
+              className={`hb-scroll flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl p-1 shadow-xl ${
                 viewMode === '3d' ? 'flex-nowrap md:justify-center' : 'flex-wrap justify-center'
               }`}
             >
@@ -651,89 +846,52 @@ export default function App() {
                   onClick={() => handleSelectPreset(preset.id)}
                   className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     activePreset === preset.id && !driveAlongRoute && !tourActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {preset.label}
                 </button>
               ))}
 
-              <div className="mx-1 h-4 w-px shrink-0 bg-slate-200" />
-
-              <button
-                type="button"
-                onClick={() => setShowSatelliteGround((v) => !v)}
-                className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  showSatelliteGround
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Satellite className="h-3.5 w-3.5" />
-                Vệ tinh 3D
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowRoofLabels((v) => !v)}
-                className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  showRoofLabels
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Eye className="h-3.5 w-3.5" />
-                Mã mái
-              </button>
+              <div className="mx-1 h-4 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
 
               <button
                 type="button"
                 onClick={() => setShowGreenery((v) => !v)}
                 className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                   showGreenery
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-slate-900 dark:bg-sky-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Trees className="h-3.5 w-3.5" />
-                Cây
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowRoofCutaway((v) => !v)}
-                className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  showRoofCutaway
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" />
-                Mở mái
+                Cây xanh
               </button>
 
               <button
                 type="button"
                 onClick={handleCycleLighting}
-                className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap transition-colors hover:bg-slate-100"
+                className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 {lightingMode === 'night' ? (
-                  <Moon className="h-3.5 w-3.5 text-slate-700" />
+                  <Moon className="h-3.5 w-3.5 text-sky-400" />
+                ) : lightingMode === 'golden' ? (
+                  <Sunset className="h-3.5 w-3.5 text-orange-500" />
                 ) : (
-                  <Sun className="h-3.5 w-3.5 text-amber-600" />
+                  <Sun className="h-3.5 w-3.5 text-amber-500" />
                 )}
                 {lightingMode === 'day'
                   ? 'Ban ngày'
                   : lightingMode === 'golden'
-                    ? 'Chiều vàng'
+                    ? 'Hoàng hôn'
                     : 'Ban đêm'}
               </button>
 
               <button
                 type="button"
                 onClick={handleCaptureImage}
-                className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap transition-colors hover:bg-slate-100"
+                className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <Download className="h-3.5 w-3.5" />
                 Lưu ảnh
@@ -744,7 +902,7 @@ export default function App() {
       )}
 
       {/* ================================================================
-          ENTRANCE ROUTE PANEL (NOMINATIM + OSRM -> 3D SYNCED APPROACH ROUTING)
+          ENTRANCE ROUTE PANEL (NOMINATIM + OSRM -> GLOWING 3D ROUTE)
          ================================================================ */}
       <EntranceRoutePanel
         open={routePanelOpen}
@@ -789,25 +947,26 @@ export default function App() {
       />
 
       {/* ================================================================
-          GUIDED 3D TOUR STORY BAR (YIELDED WHEN INSPECTING A BLOCK)
+          GUIDED 3D TOUR STORY BAR
          ================================================================ */}
       <GuidedTourBar
         active={tourActive}
         stepIndex={tourStep}
         onStepChange={applyTourStop}
-        onOpenVideo={(vid) => handleOpenVideo(vid)}
+        onOpenAiVoice={(blockId) => handleOpenAiStudio('voice', blockId)}
         onClose={() => setTourActive(false)}
       />
 
       {/* ================================================================
-          SELECTED BUILDING FLOOR INSPECTOR + LINKED YOUTUBE VIDEOS
+          SMART BUILDING SIDE DRAWER (OPEN-ROOF DIRECTORY, BOOKING, AI VOICE, HOTLINE)
          ================================================================ */}
       {!tourActive && (
         <BuildingInspector
           block={selectedBlock}
           onClose={() => setSelectedBlockId(null)}
           onRouteToBlock={handleRouteToBlock}
-          onOpenVideo={(vid) => handleOpenVideo(vid)}
+          onOpenBooking={(blockId) => handleOpenDigitalHealth('booking', blockId)}
+          onOpenAiVoice={(blockId) => handleOpenAiStudio('voice', blockId)}
         />
       )}
 
@@ -822,29 +981,45 @@ export default function App() {
       />
 
       {/* ================================================================
-          OFFICIAL YOUTUBE VIDEO SHOWCASE THEATER (@BenhVienDaKhoaTinhHB)
+          GOOGLE AI STUDIO & LIVE 3D DRONE VIDEO RECORDER MODAL
          ================================================================ */}
-      <VideoShowcaseModal
-        open={videoModalOpen}
-        initialVideoId={activeVideoId}
-        onClose={() => setVideoModalOpen(false)}
-        onFocusBlock={handleFocusBlockFromModal}
+      <AIStudioModal
+        open={aiStudioOpen}
+        initialTab={aiStudioTab}
+        onClose={() => setAiStudioOpen(false)}
+        sceneRef={sceneRef}
+        selectedBlockId={selectedBlockId}
+        lightingMode={lightingMode}
+        activeRoute={activeRoute}
+        onFocusBlock={(blockId) => handleFocusBlockFromModal(blockId)}
         onRouteToBlock={handleRouteToBlock}
       />
 
       {/* ================================================================
-          HOSPITAL 12/2026 PROFILE, HISTORY 1948-2026 & FREE 3RD-PARTY SOURCES
+          5TH-PARTY DIGITAL HEALTH & PATIENT BOOKING MODAL
+         ================================================================ */}
+      <DigitalHealthModal
+        open={digitalHealthOpen}
+        initialTab={digitalHealthTab}
+        initialBlockId={digitalHealthBlockId}
+        onClose={() => setDigitalHealthOpen(false)}
+        onRouteToBlock={handleRouteToBlock}
+      />
+
+      {/* ================================================================
+          HOSPITAL 12/2026 PROFILE, CENTRAL PARTNERS & FREE APIs MODAL
          ================================================================ */}
       <HospitalInfoModal
         open={infoOpen}
+        initialTab={infoInitialTab}
         onClose={() => setInfoOpen(false)}
         weather={weather}
         serviceStatus={serviceStatus}
         osmPoiCount={osmPois.length}
         onRefreshOsm={handleRefreshOsmPois}
         refreshingOsm={refreshingOsm}
-        onOpenVideos={(vid) => handleOpenVideo(vid)}
         onFocusBlock={(blockId) => handleFocusBlockFromModal(blockId)}
+        onOpenDigitalHealth={(tab) => handleOpenDigitalHealth(tab)}
       />
     </div>
   );
