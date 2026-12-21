@@ -1,6 +1,5 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-@import "leaflet/dist/leaflet.css";
 
 @layer base {
   html,
@@ -21,11 +20,15 @@
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
-  select:focus-visible {
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid #0284c7;
     outline-offset: 2px;
   }
 
+  /* Respect the OS "reduce motion" setting: the 3D camera also checks this via
+     matchMedia, but CSS transitions/animations must stop as well. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -35,71 +38,6 @@
       transition-duration: 0.01ms !important;
     }
   }
-}
-
-.leaflet-container {
-  font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
-  background: #dbe6ef;
-}
-
-.dark .leaflet-container {
-  background: #0f172a;
-}
-
-.hb-block-label {
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 4px;
-  color: #ffffff;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 2px 5px;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
-  white-space: nowrap;
-}
-
-.hb-block-label::before {
-  display: none;
-}
-
-.hb-block-label-selected {
-  background: #dc2626;
-  border-color: #fef2f2;
-  color: #ffffff;
-  transform: scale(1.1);
-}
-
-.hb-gate-pin {
-  background: #0f172a;
-  color: #ffffff;
-  border: 1.5px solid #ffffff;
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
-}
-
-.hb-gate-pin-main {
-  background: #0369a1;
-}
-
-.hb-gate-pin-active {
-  background: #dc2626;
-}
-
-.hb-map-tooltip {
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  padding: 6px 10px;
-  font-size: 12px;
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
 }
 
 /* Subtle custom scrollbars for panels */
@@ -119,4 +57,12 @@
 
 .hb-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.55);
+}
+
+/* Allow patients to select/copy instructions and phone numbers: the app shell
+   disables selection globally to avoid dragging the 3D canvas, dialogs opt in. */
+.hb-selectable,
+.hb-selectable * {
+  user-select: text;
+  -webkit-user-select: text;
 }

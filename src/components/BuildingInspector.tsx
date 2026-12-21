@@ -1,4 +1,14 @@
-import { CalendarCheck2, Clock, Layers, Navigation, Phone, Users, Volume2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarCheck2,
+  Clock,
+  Layers,
+  Navigation,
+  Phone,
+  Users,
+  Volume2,
+  X,
+} from 'lucide-react';
 import {
   CATEGORY_LABELS,
   HOSPITAL_GATES,
@@ -6,6 +16,7 @@ import {
   HOSPITAL_PROFILE_2026,
   type HospitalBlock,
 } from '../data/hospitalData';
+import { getBlockOperatingInfo } from '../utils/operatingHours';
 
 interface BuildingInspectorProps {
   block: HospitalBlock | null;
@@ -25,7 +36,7 @@ export function BuildingInspector({
   if (!block) return null;
 
   const preferredGate = HOSPITAL_GATES[block.preferredGate];
-  const isEmergency24h = block.id === 'B4' || block.id === 'B3' || block.id === 'B6';
+  const operating = getBlockOperatingInfo(block.id);
   const totalUnitCount = block.floorDetails.reduce((acc, f) => acc + f.departments.length, 0);
 
   return (
@@ -48,14 +59,27 @@ export function BuildingInspector({
             <span className="mx-1.5 text-slate-300 dark:text-slate-600">/</span>
             {block.name}
           </h3>
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-            <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
-            <span>
-              {isEmergency24h
-                ? 'Trực Cấp cứu & Nội trú 24/7'
-                : 'Giờ hành chính 07:00 – 17:00 · T2–T6'}
+          <div className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+            <span className="leading-snug">
+              <span
+                className={`mr-1.5 inline-block rounded px-1.5 py-px text-[10px] font-bold ${
+                  operating.open24h
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                    : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {operating.badge}
+              </span>
+              {operating.schedule}
             </span>
           </div>
+          {operating.note && (
+            <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+              {operating.note}
+            </div>
+          )}
         </div>
         <button
           type="button"

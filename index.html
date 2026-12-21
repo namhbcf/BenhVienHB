@@ -2,8 +2,9 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <script>
+      // Ignore noisy errors injected by browser extensions (they are not ours).
       window.addEventListener(
         'error',
         function (e) {
@@ -16,18 +17,33 @@
         true,
       );
     </script>
-    <title>Bệnh viện Đa khoa Hòa Bình 3D & Bản đồ Đường vào</title>
+    <title>Bệnh viện Đa khoa Hòa Bình 3D &amp; Bản đồ Đường vào</title>
     <meta
       name="description"
-      content="Mô hình kiến trúc 3D tương tác toàn khuôn viên Bệnh viện Đa khoa Hòa Bình (33 khối nhà, 45 khoa phòng, Đường Cù Chính Lan) tích hợp bản đồ vệ tinh thực tế và dẫn đường chuẩn từ bên ngoài vào từng khối nhà."
+      content="Mô hình kiến trúc 3D tương tác toàn khuôn viên Bệnh viện Đa khoa Hòa Bình (33 khối nhà, 45 khoa phòng, Đường Cù Chính Lan) tích hợp bản đồ vệ tinh thực tế, dẫn đường chuẩn từ bên ngoài vào từng khối nhà, hướng dẫn quy trình khám bệnh và thông tin cấp cứu 24/7."
     />
-    <meta property="og:title" content="Bệnh viện Đa khoa Hòa Bình 3D & Bản đồ Đường vào" />
+    <meta name="theme-color" content="#0369a1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+    <meta name="format-detection" content="telephone=yes" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./favicon.svg" />
+    <link rel="canonical" href="https://bvweb.pages.dev/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bệnh viện Đa khoa Hòa Bình" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content="Bệnh viện Đa khoa Hòa Bình 3D &amp; Bản đồ Đường vào" />
     <meta
       property="og:description"
-      content="Mô hình kiến trúc 3D tương tác toàn khuôn viên Bệnh viện Đa khoa Hòa Bình tích hợp bản đồ vệ tinh thực tế và dẫn đường chuẩn từ Đường Cù Chính Lan vào từng khối nhà."
+      content="Mô hình 3D tương tác toàn khuôn viên Bệnh viện Đa khoa Hòa Bình tích hợp bản đồ vệ tinh thực tế và dẫn đường chuẩn từ Đường Cù Chính Lan vào từng khối nhà."
     />
-    <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Bệnh viện Đa khoa Hòa Bình 3D &amp; Bản đồ Đường vào" />
+    <meta
+      name="twitter:description"
+      content="33 khối nhà · 45 khoa phòng · Dẫn đường 3D vào từng khoa, quy trình khám bệnh và cấp cứu 24/7."
+    />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -37,6 +53,18 @@
   </head>
   <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased overflow-hidden selection:bg-sky-600 selection:text-white">
     <div id="root"></div>
+    <noscript>
+      <div style="padding: 24px; font-family: system-ui, sans-serif; line-height: 1.6">
+        <h1 style="font-size: 20px; margin: 0 0 8px">Bệnh viện Đa khoa Hòa Bình</h1>
+        <p style="margin: 0 0 8px">
+          Trang web cần JavaScript để hiển thị mô hình 3D và bản đồ dẫn đường.
+        </p>
+        <p style="margin: 0">
+          Vui lòng bật JavaScript, hoặc gọi tổng đài bệnh viện
+          <a href="tel:0353919595">0353.919.595</a> — cấp cứu <a href="tel:115">115</a>.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

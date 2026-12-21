@@ -105,7 +105,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Ghi hình thực tế hạ tầng các khối điều trị nội trú 5 tầng, khu kỹ thuật cao B3, hệ thống cầu nối trên cao và hoạt động khám chữa bệnh hằng ngày.',
     blockId: 'B8',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'NAbEq5kYMVw',
@@ -243,9 +243,9 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     views: '9.395 lượt xem',
     channel: OFFICIAL_YOUTUBE_CHANNEL.name,
     summary:
-      'Nơi tiếp nhận và điều trị các ca bệnh nặng nguy kịch tại Tầng 2 Nhà B3 với hệ thống máy thở, lọc máu liên tục và theo dõi 24/7.',
+      'Nơi tiếp nhận và điều trị các ca bệnh nặng nguy kịch tại Tầng 3 Nhà B3 (Khoa Hồi sức tích cực 1 – ICU Nội – Chống độc) với hệ thống máy thở, lọc máu liên tục và theo dõi 24/7.',
     blockId: 'B3',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'jadjNIRmCTY',
@@ -273,7 +273,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Hệ thống chụp cắt lớp vi tính đa dãy, siêu âm màu 4D tại Tầng 1 Nhà B3 và khu chụp cộng hưởng từ MRI tại Nhà B15/B16.',
     blockId: 'B3',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'G052ovTxe8U',
@@ -287,7 +287,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Giới thiệu đội ngũ phẫu thuật viên và buồng bệnh hiện đại tại Tầng 4 Nhà B8 — chuyên phẫu thuật nội soi ổ bụng, tiêu hóa và cấp cứu ngoại khoa.',
     blockId: 'B8',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'ZmUyCKTcuO4',
@@ -301,7 +301,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Triển khai thường quy tán sỏi qua da, nội soi ngược dòng bằng laser và chăm sóc sức khỏe nam giới tại Tầng 3 Nhà B8.',
     blockId: 'B8',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'N4ojPOFV_ew',
@@ -313,9 +313,9 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     views: '840 lượt xem',
     channel: OFFICIAL_YOUTUBE_CHANNEL.name,
     summary:
-      'Chẩn đoán, can thiệp mạch vành và điều trị chuyên sâu bệnh lý tim mạch, tăng huyết áp tại Tầng 3–4 tòa Nhà B7.',
+      'Chẩn đoán, can thiệp mạch vành và điều trị chuyên sâu bệnh lý tim mạch, tăng huyết áp tại Tầng 4 tòa Nhà B7 (Khoa Nội tim mạch – Đơn nguyên Can thiệp tim mạch DSA).',
     blockId: 'B7',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'iolQJTIGf0o',
@@ -333,16 +333,16 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
   },
   {
     id: '8h-6E1DAeb8',
-    title: 'Khoa Nội tiết · Khối điều trị Nội khoa (Nhà B9)',
-    shortTitle: 'Khoa Nội tiết & Nội mở rộng (Nhà B9)',
+    title: 'Khoa Nội tiết · Khối Nội khoa (Tầng 5 Nhà B7)',
+    shortTitle: 'Khoa Nội tiết (Tầng 5 Nhà B7)',
     category: 'departments',
     duration: '2:49',
     published: 'Giới thiệu khoa',
     views: '1.573 lượt xem',
     channel: OFFICIAL_YOUTUBE_CHANNEL.name,
     summary:
-      'Quản lý bệnh lý đái tháo đường, tuyến giáp và rối loạn chuyển hóa tại khối điều trị Nội khoa Nhà B9.',
-    blockId: 'B9',
+      'Quản lý bệnh lý đái tháo đường, tuyến giáp và rối loạn chuyển hóa tại Khoa Nội tiết, Tầng 5 Nhà B7 – khối Nội khoa trung tâm.',
+    blockId: 'B7',
     cameraPreset: 'overview',
   },
   {
@@ -357,21 +357,21 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Hệ thống xét nghiệm tự động hóa phục vụ chẩn đoán nhanh và kiểm soát kháng sinh toàn viện tại Tầng 2 Nhà B3.',
     blockId: 'B3',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: 'ALfqL7KbKOc',
-    title: 'Phòng Hành chính Quản trị · Khối Điều hành Nhà A1',
-    shortTitle: 'Hành chính Quản trị & Hội trường (Nhà A1)',
+    title: 'Phòng Hành chính Quản trị · Nhà B12 (Tầng 2)',
+    shortTitle: 'Hành chính Quản trị (Tầng 2 Nhà B12)',
     category: 'departments',
     duration: '4:00',
     published: 'Giới thiệu phòng',
     views: '273 lượt xem',
     channel: OFFICIAL_YOUTUBE_CHANNEL.name,
     summary:
-      'Vận hành cơ sở vật chất, cảnh quan khuôn viên và hậu cần toàn diện tại tòa Nhà A1 gần Cổng số 2.',
-    blockId: 'A1',
-    cameraPreset: 'gate2',
+      'Vận hành cơ sở vật chất, cảnh quan khuôn viên và hậu cần toàn diện tại Phòng Hành chính quản trị, Tầng 2 Nhà B12.',
+    blockId: 'B12',
+    cameraPreset: 'overview',
   },
   {
     id: 'Fc7cj0hyQeo',
@@ -383,7 +383,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     views: '1.964 lượt xem',
     channel: OFFICIAL_YOUTUBE_CHANNEL.name,
     summary:
-      'Cải tiến liên tục chất lượng dịch vụ, khảo sát hài lòng và tiêu chuẩn an toàn bệnh viện tại Tầng 3 Nhà A1.',
+      'Cải tiến liên tục chất lượng dịch vụ, khảo sát hài lòng và tiêu chuẩn an toàn bệnh viện tại Tầng 2 Nhà A1.',
     blockId: 'A1',
     cameraPreset: 'gate2',
   },
@@ -398,7 +398,7 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Thành công nổi bật tháng 11/2026 của ê-kíp Ngoại Tiết niệu (Nhà B8) trong xử lý ca sỏi thận khó trên bệnh nhân dị dạng cột sống nặng.',
     blockId: 'B8',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: '9uxUAxDXfOA',
@@ -411,20 +411,20 @@ export const HOSPITAL_YOUTUBE_VIDEOS: HospitalYouTubeVideo[] = [
     summary:
       'Ứng dụng hệ thống nội soi độ nét cao điều trị viêm xoang mạn tính, polyp mũi ít xâm lấn tại Tầng 4 Nhà B6.',
     blockId: 'B6',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
   },
   {
     id: '4iV2eeGhj60',
-    title: 'Kỹ thuật nội soi phế quản ống mềm trong chẩn đoán hô hấp',
-    shortTitle: 'Nội soi phế quản ống mềm (11/2026)',
+    title: 'Kỹ thuật nội soi phế quản ống mềm · Khoa Nội hô hấp – Lao (Tầng 6 Nhà B9)',
+    shortTitle: 'Nội soi phế quản ống mềm (Tầng 6 Nhà B9)',
     category: 'techniques',
     duration: '2:25',
     published: '11/2026',
     channel: OFFICIAL_YOUTUBE_CHANNEL.name,
     summary:
-      'Triển khai thường quy kỹ thuật nội soi phế quản giúp phát hiện sớm tổn thương phổi và xử trí dị vật đường thở.',
-    blockId: 'B3',
-    cameraPreset: 'b3b8b6',
+      'Khoa Nội hô hấp – Lao tại Tầng 6 Nhà B9 triển khai thường quy kỹ thuật nội soi phế quản giúp phát hiện sớm tổn thương phổi và xử trí dị vật đường thở.',
+    blockId: 'B9',
+    cameraPreset: 'overview',
   },
   {
     id: 'wXYSOnXEEUE',
@@ -554,21 +554,21 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
   {
     id: 'tour-b3',
     title: 'Nhà B3 · Trái tim Kỹ thuật cao & Cầu nối trung tâm',
-    subtitle: 'Điểm dừng 3/6 · CĐHA · Xét nghiệm · Phẫu thuật',
+    subtitle: 'Điểm dừng 3/6 · 4 tầng: CĐHA – Xét nghiệm – ICU – Phẫu thuật',
     description:
-      'Tòa nhà 3 tầng nằm ngay chính diện Hòn non bộ, tập trung Chẩn đoán hình ảnh (Tầng 1), Xét nghiệm & Hồi sức tích cực (Tầng 2) và Khu Phẫu thuật Gây mê hồi sức (Tầng 3).',
-    cameraPreset: 'b3b8b6',
+      'Tòa nhà 4 tầng nằm ngay chính diện Hòn non bộ: Tầng 1 là Chẩn đoán hình ảnh và khu Nội soi tiêu hóa – Thăm dò chức năng; Tầng 2 gồm Hóa sinh, Vi sinh, Huyết học; Tầng 3 là Hồi sức tích cực 1 và 2 (ICU 1–2); Tầng 4 là Khoa Phẫu thuật Gây mê hồi sức.',
+    cameraPreset: 'cluster_b3_b8_b6',
     blockId: 'B3',
     videoId: 'u346db8zChQ',
     highlightFact: 'Kết nối cầu trên cao hình chữ T sang B8, B6, B4 & A1',
   },
   {
     id: 'tour-b8',
-    title: 'Nhà B8 (5 tầng) · Khối Ngoại & Phục hồi chức năng',
+    title: 'Nhà B8 (5 tầng) · Khối Ngoại khoa & Phục hồi chức năng',
     subtitle: 'Điểm dừng 4/6 · Bố cục lệch trái sau Nhà B3',
     description:
-      'Khối điều trị ngoại khoa 5 tầng gồm Phục hồi chức năng, Chấn thương chỉnh hình, Tiết niệu – Nam học, Ngoại tổng hợp và Ngoại thần kinh – Ung bướu.',
-    cameraPreset: 'b3b8b6',
+      'Khối điều trị ngoại khoa 5 tầng gồm Phục hồi chức năng (Tầng 1), Chấn thương chỉnh hình (Tầng 2), Tiết niệu – Nam học (Tầng 3), Ngoại tổng hợp (Tầng 4) và Ngoại thần kinh (Tầng 5). Khoa Ung bướu điều trị tại tòa Nhà B5 riêng phía sau B6.',
+    cameraPreset: 'cluster_b3_b8_b6',
     blockId: 'B8',
     videoId: 'G052ovTxe8U',
     highlightFact: 'Phẫu thuật nội soi, tán sỏi laser & chấn thương chỉnh hình',
@@ -579,7 +579,7 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
     subtitle: 'Điểm dừng 5/6 · Cánh phải khối điều trị chính',
     description:
       'Tòa nhà 5 tầng chuyên sâu chăm sóc mẹ và bé (Khoa Nhi, Sơ sinh, Phụ sản) cùng các chuyên khoa Tai Mũi Họng, Mắt và Răng Hàm Mặt.',
-    cameraPreset: 'b3b8b6',
+    cameraPreset: 'cluster_b3_b8_b6',
     blockId: 'B6',
     videoId: '9uxUAxDXfOA',
     highlightFact: 'Nội soi mũi xoang · Chăm sóc sơ sinh & sản khoa',
@@ -589,7 +589,7 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
     title: 'Cụm Nhà B7, B9 & B5 · Tim mạch, Lọc máu & Ung bướu',
     subtitle: 'Điểm dừng 6/6 · Khu điều trị nội khoa chuyên sâu',
     description:
-      'Trục sau yên tĩnh quy tụ Khoa Nội Tim mạch, Đơn nguyên Lọc máu, Y học cổ truyền (B7–B9) và tòa Nhà B5 chuyên biệt điều trị Ung bướu.',
+      'Trục sau yên tĩnh quy tụ Khoa Nội tim mạch (Tầng 4 Nhà B7), các đơn nguyên lọc máu – Thận nhân tạo (Tầng 1 Nhà B7 và Nhà B9) cùng tòa Nhà B5 chuyên biệt điều trị Ung bướu. Khoa Y, dược học cổ truyền nằm riêng tại Nhà B13.',
     cameraPreset: 'overview',
     blockId: 'B7',
     videoId: 'N4ojPOFV_ew',

@@ -44,8 +44,6 @@ interface EntranceRoutePanelProps {
   onTogglePickOrigin: () => void;
   driveAlongRoute: boolean;
   onToggleDrive: () => void;
-  canPickOnMap: boolean;
-  onOpenMapForPick: () => void;
 }
 
 const QUICK_DESTINATIONS = ['B3', 'B8', 'B6', 'B7', 'A2', 'B4', 'A1', 'ĐT'];
@@ -68,8 +66,6 @@ export function EntranceRoutePanel({
   onTogglePickOrigin,
   driveAlongRoute,
   onToggleDrive,
-  canPickOnMap,
-  onOpenMapForPick,
 }: EntranceRoutePanelProps) {
   const [addressQuery, setAddressQuery] = useState('');
   const [searchingAddr, setSearchingAddr] = useState(false);
@@ -131,15 +127,16 @@ export function EntranceRoutePanel({
             </span>
             <button
               type="button"
-              onClick={canPickOnMap ? onTogglePickOrigin : onOpenMapForPick}
+              aria-pressed={pickingOrigin}
+              onClick={onTogglePickOrigin}
               className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                 pickingOrigin
                   ? 'bg-sky-700 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
               }`}
             >
-              <Crosshair className="h-3.5 w-3.5" />
-              {pickingOrigin ? 'Đang chấm...' : 'Chấm trên bản đồ'}
+              <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+              {pickingOrigin ? 'Đang chấm...' : 'Chấm trên mô hình 3D'}
             </button>
           </div>
 

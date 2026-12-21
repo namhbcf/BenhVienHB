@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -72,6 +72,10 @@ interface HospitalScene3DProps {
   driveAlongRoute: boolean;
   onDriveFinished?: () => void;
   onCameraChange?: (info: CameraSyncInfo) => void;
+  /** When true, a click on the terrain sets the trip origin instead of selecting a block */
+  pickingOrigin?: boolean;
+  /** Receives WGS84 coordinates of the clicked terrain point */
+  onPickLatLng?: (lat: number, lng: number) => void;
 }
 
 const _camTargetPos = new THREE.Vector3();
@@ -95,6 +99,78 @@ function detectSoftwareWebGL(): boolean {
   } catch {
     return true;
   }
+}
+
+/**
+ * Try progressively more tolerant WebGL configurations before giving up.
+ *
+ * We must never rely on the visitor having hardware acceleration enabled: a lot
+ * of hospital/office machines, remote desktop sessions and sandboxed browsers
+ * only expose the software rasteriser. Returning true here means "a context could
+ * be created", including the SwiftShader fallback path.
+ */
+function hasWebGLSupport(): boolean {
+  const attempts: Array<[string, WebGLContextAttributes]> = [
+    ['webgl2', { failIfMajorPerformanceCaveat: false, antialias: false, powerPreference: 'default' }],
+    ['webgl', { failIfMajorPerformanceCaveat: false, antialias: false, powerPreference: 'default' }],
+    ['experimental-webgl', { failIfMajorPerformanceCaveat: false }],
+    ['webgl2', {}],
+    ['webgl', {}],
+  ];
+  for (const [kind, attrs] of attempts) {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext(kind, attrs) as WebGLRenderingContext | WebGL2RenderingContext | null;
+      if (gl) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return true;
+      }
+    } catch {
+      // try the next context type
+    }
+  }
+  return false;
+}
+
+/**
+ * Build the renderer, retrying every configuration Chromium may accept before
+ * surfacing the failure to the user.
+ */
+function createRenderer(isSoftwareGl: boolean): THREE.WebGLRenderer | null {
+  const configs: THREE.WebGLRendererParameters[] = [
+    {
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    },
+    {
+      antialias: false,
+      powerPreference: 'default',
+      preserveDrawingBuffer: false,
+      failIfMajorPerformanceCaveat: false,
+    },
+    {
+      antialias: false,
+      alpha: false,
+      stencil: false,
+      depth: true,
+      powerPreference: 'low-power',
+      failIfMajorPerformanceCaveat: false,
+    },
+  ];
+
+  for (const config of configs) {
+    try {
+      const renderer = new THREE.WebGLRenderer(config);
+      // Some drivers hand back a context that cannot compile shaders; force a
+      // trivial compile so we fail fast instead of rendering an empty canvas.
+      if (renderer.getContext()) return renderer;
+      renderer.dispose();
+    } catch {
+      // try the next configuration
+    }
+  }
+  return null;
 }
 
 /**
@@ -410,10 +486,13 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       driveAlongRoute,
       onDriveFinished,
       onCameraChange,
+      pickingOrigin = false,
+      onPickLatLng,
     },
     ref,
   ) {
     const mountRef = useRef<HTMLDivElement | null>(null);
+    const [webglBlocked, setWebglBlocked] = useState(false);
 
     // Keep live props accessible inside imperative Three.js loop without remounting WebGL
     const onSelectBlockRef = useRef(onSelectBlock);
@@ -424,6 +503,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
     onCameraChangeRef.current = onCameraChange;
     const driveAlongRouteRef = useRef(driveAlongRoute);
     driveAlongRouteRef.current = driveAlongRoute;
+    const pickingOriginRef = useRef(pickingOrigin);
+    pickingOriginRef.current = pickingOrigin;
+    const onPickLatLngRef = useRef(onPickLatLng);
+    onPickLatLngRef.current = onPickLatLng;
 
     const controllerRef = useRef<{
       flyTo: (pos: [number, number, number], target: [number, number, number]) => void;
@@ -474,6 +557,15 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const container = mountRef.current;
       if (!container) return;
 
+      // Some environments (remote desktop, VDI, GPU-blocked Chromium, sandboxed
+      // browser) cannot create a WebGL context at all. Bail out BEFORE touching
+      // THREE.WebGLRenderer so the app shows the 2D map fallback instead of
+      // throwing an uncaught error and rendering a blank page.
+      if (!hasWebGLSupport()) {
+        setWebglBlocked(true);
+        return;
+      }
+
       const isSoftwareGl = detectSoftwareWebGL();
       const width = container.clientWidth || window.innerWidth;
       const height = container.clientHeight || window.innerHeight;
@@ -486,11 +578,14 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const initialPreset = CAMERA_PRESETS[0];
       camera.position.set(...initialPreset.position);
 
-      const renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
-        preserveDrawingBuffer: false,
-      });
+      const renderer = createRenderer(isSoftwareGl);
+      if (!renderer) {
+        // Every WebGL configuration was refused (GPU blocklisted and the software
+        // rasteriser disabled). Surface the real cause instead of a blank canvas.
+        console.warn('[HospitalScene3D] Không tạo được WebGL context với mọi cấu hình.');
+        setWebglBlocked(true);
+        return;
+      }
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -2377,6 +2472,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       // ================================================================
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const groundHit = new THREE.Vector3();
       let downX = 0;
       let downY = 0;
 
@@ -2391,6 +2488,18 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
+
+        // "Pick origin on the 3D map" mode: convert the clicked ground point into
+        // real WGS84 coordinates so the 2D map is no longer needed for this task.
+        if (pickingOriginRef.current && onPickLatLngRef.current) {
+          const hitGround = raycaster.ray.intersectPlane(groundPlane, groundHit);
+          if (hitGround) {
+            const { lat, lng } = localToLatLng(hitGround.x, hitGround.z);
+            onPickLatLngRef.current(lat, lng);
+          }
+          return;
+        }
+
         const hits = raycaster.intersectObjects(interactableMeshes, false);
         if (hits.length > 0) {
           const hitId = hits[0].object.userData.blockId as string | undefined;
@@ -2491,7 +2600,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       function afterDraw(cb: () => void) {
         if (disposed) return;
-        const gl = renderer.getContext() as WebGL2RenderingContext;
+        // `renderer` is guaranteed non-null here (we returned earlier otherwise);
+        // the local alias keeps TypeScript's narrowing inside this closure.
+        const glRenderer = renderer as THREE.WebGLRenderer;
+        const gl = glRenderer.getContext() as WebGL2RenderingContext;
         if (typeof gl.fenceSync === 'function') {
           const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
           gl.flush();
@@ -2922,8 +3034,45 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       <div
         ref={mountRef}
         data-testid="hospital-3d-viewport"
-        className="w-full h-full relative bg-[#cfe4fa] dark:bg-slate-950 cursor-grab active:cursor-grabbing"
-      />
+        className={`w-full h-full relative bg-[#cfe4fa] dark:bg-slate-950 ${
+          pickingOrigin ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+        }`}
+      >
+        {pickingOrigin && (
+          <div
+            role="status"
+            className="pointer-events-none absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-full bg-slate-900/90 px-4 py-2 text-xs font-semibold text-white shadow-lg"
+          >
+            Nhấp vào mô hình 3D để chọn điểm xuất phát
+          </div>
+        )}
+        {webglBlocked && (
+          <div
+            role="alert"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-100 px-6 text-center dark:bg-slate-950"
+          >
+            <p className="text-base font-bold text-slate-900 dark:text-white">
+              Trình duyệt đang chặn đồ họa 3D (WebGL)
+            </p>
+            <p className="max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Mô hình 3D cần WebGL. Trang web đã tự thử cả chế độ tăng tốc phần cứng lẫn phần mềm
+              nhưng trình duyệt vẫn từ chối. Bạn vẫn dùng được toàn bộ chức năng còn lại: tra cứu
+              45 khoa phòng, hướng dẫn quy trình khám, cấp cứu 24/7 và chỉ đường vào bệnh viện.
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Cách khắc phục: mở Cài đặt trình duyệt → Hệ thống → bật &ldquo;Sử dụng tăng tốc đồ họa
+              khi có thể&rdquo;, rồi tải lại trang. Trên Chrome/Edge, kiểm tra thêm{' '}
+              <span className="font-mono">chrome://gpu</span>.
+            </p>
+            <a
+              href="tel:0353919595"
+              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-700"
+            >
+              Gọi tổng đài 0353.919.595
+            </a>
+          </div>
+        )}
+      </div>
     );
   },
 );

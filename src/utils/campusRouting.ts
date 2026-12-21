@@ -100,6 +100,11 @@ export const ROAD_NODES: RoadGraphNode[] = [
   { id: 'spine_w2', x: -96, z: 55, label: 'Đường biên Đông Bắc (cạnh A2/B4)' },
   { id: 'spine_e1', x: 32, z: 55, label: 'Trục giữa B3 – Căng tin – A1' },
   { id: 'spine_e2', x: 77, z: 55, label: 'Trục Cổng số 2 (cạnh A1 & PKC2)' },
+  // Hành lang tránh Căng tin CT (footprint x 32.5–41.5, z 41–51):
+  // x = 31 nằm giữa Siêu thị ST (x max 29.25) và CT (x min 32.5) — hở 1.75 m / 1.5 m;
+  // z 34–45 nằm dưới CT (z min 41). Nhờ vậy trục B3 → B6 không còn xuyên mái Căng tin.
+  { id: 'corr_st_ct_n', x: 31, z: 45, label: 'Hành lang giữa Siêu thị (ST) & Căng tin (CT)' },
+  { id: 'corr_st_ct_s', x: 31, z: 34, label: 'Ngách sau Căng tin (CT) ra sảnh Nhà B6' },
 
   // === AVENUE 2 (Between Row 1 [B4/B3/A1] and Row 2 [B8/B6], z = 31) ===
   { id: 'ave2_w2', x: -96, z: 31, label: 'Ngã ba B16 – B8' },
@@ -117,6 +122,11 @@ export const ROAD_NODES: RoadGraphNode[] = [
   { id: 'ave3_c', x: -5, z: -11, label: 'Trước sảnh Nhà B7' },
   { id: 'ave3_e1', x: 48, z: -11, label: 'Trước sảnh Khoa Ung Bướu (B5)' },
   { id: 'ave3_e2', x: 77, z: -11, label: 'Ngã tư B5 – B13' },
+  // Hành lang giữa Nhà B7 (x max 21) và Khoa Ung bướu B5 (x min 30):
+  // x = 25.5 cách mỗi khối 4.5 m, z −45…−15 phủ trọn chiều sâu B5 (z −38.25…−21.75)
+  // nên tuyến B5/PKO đi vòng qua hông thay vì cắt ngang tòa Ung bướu.
+  { id: 'corr_b7_b5_n', x: 25.5, z: -15, label: 'Hành lang giữa Nhà B7 & Khoa Ung bướu (B5)' },
+  { id: 'corr_b7_b5_s', x: 25.5, z: -45, label: 'Ngách sau B5 ra Nhà để xe PKO' },
 
   // === AVENUE 4 (Between Row 3 [B7/B5] and Row 4 [ĐT/B9/PKO/B11], z = -49) ===
   { id: 'ave4_w2', x: -96, z: -49, label: 'Ngã ba Nhà Đại Thể (ĐT)' },
@@ -131,6 +141,11 @@ export const ROAD_NODES: RoadGraphNode[] = [
   { id: 'ring_c', x: -5, z: -100, label: 'Đường vành đai (khu Trạm bơm · Gas · Điện)' },
   { id: 'ring_e1', x: 52, z: -100, label: 'Đường vành đai (sau PKO & XLNT)' },
   { id: 'ring_se', x: 77, z: -100, label: 'Góc Tây Nam Đường vành đai (gần B11)' },
+  // Hành lang giữa Nhà để xe PKO (x max 67) và Khu xử lý chất thải XLNT (x min 74):
+  // x = 70.5 hở 3.5 m mỗi bên, z −84…−56 ôm trọn XLNT (z −80…−68) để trục PKO → vành đai
+  // không còn chạy xuyên nhà xử lý chất thải.
+  { id: 'corr_pko_xlnt_n', x: 70.5, z: -56, label: 'Hành lang hẹp giữa PKO & Khu xử lý chất thải' },
+  { id: 'corr_pko_xlnt_s', x: 70.5, z: -84, label: 'Ngách sau XLNT ra Đường vành đai' },
 ];
 
 const INTERNAL_EDGES: [string, string][] = [
@@ -159,7 +174,12 @@ const INTERNAL_EDGES: [string, string][] = [
   ['ave1_w1', 'spine_w1'],
   ['spine_w1', 'ave2_w1'],
   ['ave1_e1', 'spine_e1'],
-  ['spine_e1', 'ave2_e1'],
+  // [SỬA] Trước đây là ['spine_e1', 'ave2_e1'] — đoạn (32,55)→(38,31) cắt chéo Căng tin CT
+  // (x 32.5–41.5, z 41–51). Thay bằng hành lang x = 31: spine_e1 → corr_st_ct_n (31,45)
+  // → corr_st_ct_s (31,34) → ave2_e1 (38,31) chỉ men theo hông Đông CT.
+  ['spine_e1', 'corr_st_ct_n'],
+  ['corr_st_ct_n', 'corr_st_ct_s'],
+  ['corr_st_ct_s', 'ave2_e1'],
   ['spine_e2', 'ave2_e2'],
 
   // Avenue 2 horizontal
@@ -183,7 +203,11 @@ const INTERNAL_EDGES: [string, string][] = [
   // Vertical connections Row 3
   ['ave3_w2', 'ave4_w2'],
   ['ave3_w1', 'ave4_w1'],
-  ['ave3_e1', 'ave4_e1'],
+  // [SỬA] Trước đây là ['ave3_e1', 'ave4_e1'] — đoạn (48,−11)→(48,−49) xuyên Khoa Ung bướu B5
+  // (x 30–66, z −38.25…−21.75). Đi vòng qua hành lang x = 25.5 (giữa B7 và B5).
+  ['ave3_e1', 'corr_b7_b5_n'],
+  ['corr_b7_b5_n', 'corr_b7_b5_s'],
+  ['corr_b7_b5_s', 'ave4_e1'],
   ['ave3_e2', 'ave4_e2'],
 
   // Avenue 4 horizontal
@@ -194,7 +218,11 @@ const INTERNAL_EDGES: [string, string][] = [
 
   // Vertical connections Row 4 -> Rear Ring Road
   ['ave4_w2', 'ring_nw'],
-  ['ave4_e2', 'ring_se'],
+  // [SỬA] Trước đây là ['ave4_e2', 'ring_se'] — đoạn (77,−49)→(77,−100) xuyên Khu xử lý
+  // chất thải XLNT (x 74–86, z −80…−68). Đi qua hành lang x = 70.5 thay vì cắt ngang nhà.
+  ['ave4_e2', 'corr_pko_xlnt_n'],
+  ['corr_pko_xlnt_n', 'corr_pko_xlnt_s'],
+  ['corr_pko_xlnt_s', 'ring_se'],
   ['thd_rear_entry', 'ring_nw'],
 
   // Rear Ring Road horizontal
