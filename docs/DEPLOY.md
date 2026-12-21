@@ -37,23 +37,22 @@ npm run deploy:cf
 - `vite.config.ts` tự sinh `dist/404.html` + `dist/.nojekyll` khi build (dùng được cho cả GitHub Pages).
 - `base: './'` → bundle chạy đúng ở domain gốc lẫn subpath.
 
-### Lưu ý về bản tĩnh
+### Lưu ý về bản tĩnh & trạng thái hiện tại
 
-Cloudflare Pages chỉ phục vụ tệp tĩnh nên **không có** `/api/*`. Ba tính năng AI
-(`/api/ai/guide`, `/api/ai/veo-prompt`, `/api/ai/tts`) chỉ hoạt động khi chạy kèm
-Express server (`npm run dev` hoặc `npm start` trên máy chủ riêng) và có `GEMINI_API_KEY`.
-Toàn bộ tính năng còn lại (3D, tra cứu, quy trình khám, cấp cứu, dẫn đường) chạy độc lập.
+**Chưa deploy đợt cập nhật này lên Cloudflare** (đang phát triển/kiểm thử local). Khi cần deploy,
+chạy lệnh ở trên; bản tĩnh chỉ phục vụ frontend + `/api/health` (nếu có server).
+Các tính năng AI đã bị gỡ hoàn toàn: không còn `/api/ai/*`, không cần `GEMINI_API_KEY`,
+không còn phụ thuộc `@google/genai`. Toàn bộ tính năng (3D, tra cứu, gửi xe, quy trình khám,
+cấp cứu, dẫn đường) chạy độc lập, không cần mạng ngoài.
 
-## 2. Chạy trên máy chủ riêng (có API AI)
+## 2. Chạy trên máy chủ riêng
 
 ```bash
 npm install
+npm run dev                # development: http://localhost:3000
+
+# hoặc production:
 npm run build
-
-# .env
-GEMINI_API_KEY=...      # tuỳ chọn
-PORT=8080
-
 NODE_ENV=production PORT=8080 npm start
 ```
 
@@ -61,7 +60,7 @@ Kiểm tra nhanh:
 
 ```bash
 curl http://localhost:8080/api/health
-# {"ok":true,"aiConfigured":false,"models":{"guide":"gemini-helium","tts":"gemini-3.8-flash-lite-tts"}}
+# {"ok":true,"service":"bvweb-hospital-guide","aiFeatures":false,"features":["campus-3d","directory","routing","patient-guide"]}
 ```
 
 ## 3. GitHub Pages

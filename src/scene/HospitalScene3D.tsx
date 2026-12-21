@@ -18,11 +18,14 @@ import {
   latLngToLocal,
   localToLatLng,
 } from '../utils/geoProjection';
+import { INTERNAL_EDGES, ROAD_NODES } from '../utils/campusRouting';
 import type { CombinedEntranceRoute } from '../utils/campusRouting';
 import {
   createArchitecturalTerrainTexture,
   createAsphaltTexture,
+  createCanopySignTexture,
   createContactShadowTexture,
+  createDirectionSignTexture,
   createEmergencySignTexture,
   createFacadeHeaderSignTexture,
   createGateArchTexture,
@@ -32,6 +35,7 @@ import {
   createHospitalHeroBannerTexture,
   createLushGrassTexture,
   createOpenRoofInteriorTexture,
+  createParkingSignTexture,
   createRoadMarkingTexture,
   createRouteChevronTexture,
   createSkyDomeTexture,
@@ -626,10 +630,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       pmremGenerator.dispose();
 
       // Balanced warm key + cool hemisphere fill
-      const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x9ab094, 0.85);
+      const hemiLight = new THREE.HemisphereLight(0xdfeaf0, 0x94a58a, 0.62);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
+      const sunLight = new THREE.DirectionalLight(0xffefd2, 1.85);
       sunLight.position.set(-140, 210, 165);
       sunLight.castShadow = !isSoftwareGl;
       sunLight.shadow.mapSize.set(2048, 2048);
@@ -643,7 +647,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       sunLight.shadow.normalBias = 0.03;
       scene.add(sunLight);
 
-      const fillLight = new THREE.DirectionalLight(0xc7e0ff, 0.42);
+      const fillLight = new THREE.DirectionalLight(0xc7e0ff, 0.24);
       fillLight.position.set(160, 90, -140);
       scene.add(fillLight);
 
@@ -741,7 +745,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const nightLightSpecs: [number, number, number, number, number][] = [
         [-5, 11, 106, 0xffe4a3, 75],   // Cổng số 1 arch glow
         [-5, 8.5, 79.5, 0x7dd3fc, 50], // Hòn Non Bộ fountain glow
-        [-64, 9.5, 62, 0xfca5a5, 65],  // Nhà B4 Cấp cứu red-warm bay light
+        [-39, 6.2, 55.5, 0xfca5a5, 58], // Vịnh cấp cứu phía Đông Nhà B4
+        [-5, 6.2, 82.5, 0xffe2a8, 46],  // Sảnh chính B3 + Hòn non bộ
         [-5, 10, 68, 0xfef3c7, 65],    // Nhà B3 main porch glow
       ];
       const nightPointLights: THREE.PointLight[] = nightLightSpecs.map(([x, y, z, col, dist]) => {
@@ -835,50 +840,54 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         }),
       );
 
-      // === ĐƯỜNG CÙ CHÍNH LAN (28m wide hospital frontage boulevard, trimmed to real campus frontage x ∈ [-154..+126] so it blends cleanly into real OSM roads & satellite outside) ===
-      const cclSidewalkN = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(280, 0.2, 5.2)), sidewalkMat);
-      cclSidewalkN.position.set(-14, 0.08, 146.4);
-      scene.add(cclSidewalkN);
+      // === ĐƯỜNG CÙ CHÍNH LAN — OSM way 223145401: đường nhựa 2 CHIỀU, KHÔNG DẢI PHÂN CÁCH ===
+      // Tim đường lấy đúng 13 điểm OSM thực tế (x -205..234; z 120.5..140.5), mặt đường rộng ~14,5 m.
+      // Hiện trạng ngoài đời không có dải phân cách, không có vạch chia làn: chỉ có lòng đường
+      // nhựa liền mạch, vỉa hè hai bên và vạch qua đường tại hai cổng. Không vẽ median/median cut.
+      const cclCenterline: [number, number][] = [
+        [-205.33, 120.5],
+        [-190.66, 120.41],
+        [-151.66, 120.18],
+        [-135.03, 120.08],
+        [-115.31, 119.95],
+        [-37.11, 119.44],
+        [-11.16, 120.62],
+        [19.1, 122],
+        [77, 125.4],
+        [126.18, 128.55],
+        [139.33, 129.82],
+        [183.32, 134.08],
+        [234.07, 140.55],
+      ];
+      const cclPoints = cclCenterline.map(([x, z]) => ({ x, z }));
 
-      const cclSidewalkS = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(280, 0.2, 5.8)), sidewalkMat);
-      cclSidewalkS.position.set(-14, 0.08, 113.0);
-      cclSidewalkS.receiveShadow = true;
-      scene.add(cclSidewalkS);
-
-      const cclRoad = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(280, 0.14, 28)), asphaltMat);
-      cclRoad.position.set(-14, 0.04, 130);
+      // Lòng đường nhựa liền mạch theo đúng đường cong thực tế
+      const cclRoadRoadGeo = createPathRibbonGeometry(cclPoints, 14.5, 0.115).geometry;
+      trackGeo(cclRoadRoadGeo);
+      const cclRoad = new THREE.Mesh(cclRoadRoadGeo, asphaltMat);
       cclRoad.receiveShadow = true;
       scene.add(cclRoad);
 
-      // Landscaped center median on Đường Cù Chính Lan WITH EXACT MEDIAN OPENINGS at Cổng 1 (-14..+8) & Cổng 2 (+68..+88)!
-      const medianSegments: [number, number][] = [
-        [-120, -16],
-        [8, 66],
-        [88, 122],
-      ];
-      const medianCurbMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 }));
-      const medianGrassMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4d9c5a, roughness: 0.9 }));
-      for (const [x1, x2] of medianSegments) {
-        const len = x2 - x1;
-        const cx = (x1 + x2) / 2;
-        const curb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(len, 0.28, 2.1)), medianCurbMat);
-        curb.position.set(cx, 0.16, 130);
-        scene.add(curb);
-        const strip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(len - 1.2, 0.34, 1.3)), medianGrassMat);
-        strip.position.set(cx, 0.18, 130);
-        scene.add(strip);
-      }
+      // Vỉa hè hai bên (phía bệnh viện & phía bờ đê), men theo tim đường
+      const cclSidewalkS =
+        createPathRibbonGeometry(
+          cclPoints.map((p) => ({ x: p.x, z: p.z - 8.9 })),
+          3.4,
+          0.13,
+        ).geometry;
+      trackGeo(cclSidewalkS);
+      const cclSidewalkShoe = new THREE.Mesh(cclSidewalkS, sidewalkMat);
+      cclSidewalkShoe.receiveShadow = true;
+      scene.add(cclSidewalkShoe);
 
-      // Dashed white lane dividers on both carriageways of Đường Cù Chính Lan frontage
-      for (let x = -144; x <= 118; x += 14) {
-        if (Math.abs(x + 144) < 12) continue;
-        for (const lz of [123, 137]) {
-          const dash = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(6.5, 0.32)), laneWhiteMat);
-          dash.rotation.x = -Math.PI / 2;
-          dash.position.set(x, 0.13, lz);
-          scene.add(dash);
-        }
-      }
+      const cclSidewalkN =
+        createPathRibbonGeometry(
+          cclPoints.map((p) => ({ x: p.x, z: p.z + 8.9 })),
+          3.4,
+          0.13,
+        ).geometry;
+      trackGeo(cclSidewalkN);
+      scene.add(new THREE.Mesh(cclSidewalkN, sidewalkMat));
 
       // Street name markings on Đường Cù Chính Lan
       const addRoadLabel = (
@@ -908,11 +917,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         scene.add(mesh);
       };
 
-      addRoadLabel('← HƯỚNG ĐI HÀ NỘI', -76, 137, 40, 5.2);
-      addRoadLabel('ĐƯỜNG CÙ CHÍNH LAN', 16, 137, 42, 5.2);
-      addRoadLabel('HƯỚNG TT PHƯỜNG HÒA BÌNH →', 88, 137, 48, 4.8);
-      addRoadLabel('CỔNG SỐ 1', -5, 118.5, 19, 3.8, 0, '#ffffff', '#dc2626');
-      addRoadLabel('CỔNG SỐ 2', 77, 118.5, 17, 3.6, 0, '#ffffff', '#0369a1');
+      // Chỉ sơn tên đường (mờ, màu sơn vàng ngà bạc màu như thực tế); không sơn mũi tên chỉ làn giả tạo.
+      addRoadLabel('ĐƯỜNG CÙ CHÍNH LAN', 8, 123.6, 34, 4.2, 0, '#d8d2bd');
 
       // === CẦU HỮU NGHỊ (aligned to real OSM bridge axis at x ≈ -146) ===
       const bridgeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(19, 0.8, 185)), asphaltMat);
@@ -953,25 +959,81 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       // ================================================================
       // 2. CAMPUS BASE, INTERNAL PAVED ROAD NETWORK & PERIMETER FENCE
       // ================================================================
+      // Nền khuôn viên lát bê tông/gạch sáng màu; đường xe chạy được vẽ riêng bên dưới.
+      const campusPavingMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xc5beae, roughness: 0.94 }),
+      );
       const campusBase = new THREE.Mesh(
         trackGeo(new THREE.BoxGeometry(208, 0.16, 214)),
-        internalAsphaltMat,
+        campusPavingMat,
       );
       campusBase.position.set(0, 0.04, 0);
       campusBase.receiveShadow = true;
       scene.add(campusBase);
 
-      // Flared asphalt entrance aprons bridging Đường Cù Chính Lan -> Cổng 1 & Cổng 2
+      // Mạng đường xe nội viện thực tế: lấy đúng các tuyến trong đồ thị dẫn đường
+      // (ROAD_NODES / INTERNAL_EDGES) để mặt đường 3D và chỉ dẫn khớp nhau.
+      const roadNodeMap = new Map(ROAD_NODES.map((n) => [n.id, n]));
+      const internalRoadMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x4c5257, roughness: 0.93, metalness: 0.02 }),
+      );
+      const internalRoadWidth = (a: string, b: string): number => {
+        const both = `${a} ${b}`;
+        if (/ccl_|g1_|g2_|g1\b|g2\b/.test(both)) return 11;
+        if (/hon_non_bo/.test(both)) return 8.6;
+        if (/ave/.test(both)) return 9;
+        if (/ring|thd_/.test(both)) return 7.4;
+        if (/spine|corr_|plaza/.test(both)) return 6.2;
+        return 6.8;
+      };
+      for (const [aId, bId] of INTERNAL_EDGES) {
+        const na = roadNodeMap.get(aId);
+        const nb = roadNodeMap.get(bId);
+        if (!na || !nb) continue;
+        const ribbonGeo = createPathRibbonGeometry(
+          [
+            { x: na.x, z: na.z },
+            { x: nb.x, z: nb.z },
+          ],
+          internalRoadWidth(aId, bId),
+          0.15,
+        ).geometry;
+        trackGeo(ribbonGeo);
+        const roadMesh = new THREE.Mesh(ribbonGeo, internalRoadMat);
+        roadMesh.receiveShadow = true;
+        scene.add(roadMesh);
+      }
+
+      // Sân ngõ nhựa nối từ lòng đường Cù Chính Lan vào Cổng 1 & Cổng 2 (không có dải phân cách chắn giữa)
+      const speedBumpYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe1b737, roughness: 0.7 }));
+      const speedBumpDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.8 }));
       for (const gx of [-5, 77]) {
-        const apron = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(22, 0.16, 16)), internalAsphaltMat);
-        apron.position.set(gx, 0.06, 110);
+        const isGate2 = gx > 0;
+        const apron = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(20, 0.16, isGate2 ? 13 : 11)),
+          internalAsphaltMat,
+        );
+        apron.position.set(gx, 0.06, isGate2 ? 111 : 110);
+        apron.receiveShadow = true;
         scene.add(apron);
-        // Crosswalk stripes right at gate entrance
-        for (let sx = -7.5; sx <= 7.5; sx += 2.2) {
-          const stripe = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.1, 4.2)), laneWhiteMat);
-          stripe.rotation.x = -Math.PI / 2;
-          stripe.position.set(gx + sx, 0.16, 111.5);
-          scene.add(stripe);
+
+        // Vạch qua đường (zebra) bắc ngang lòng đường Cù Chính Lan ngay trước cổng
+        const zebraStartZ = isGate2 ? 119.3 : 115.1;
+        for (let k = 0; k < 9; k++) {
+          const bar = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.4, 0.55)), laneWhiteMat);
+          bar.rotation.x = -Math.PI / 2;
+          bar.position.set(gx + 0.2, 0.135, zebraStartZ + k * 1.25);
+          scene.add(bar);
+        }
+
+        // Gờ giảm tốc sơn vàng–đen ngay trên sân ngõ vào cổng
+        for (let i = 0; i < 8; i++) {
+          const bump = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(1.9, 0.09, 0.95)),
+            i % 2 === 0 ? speedBumpYellowMat : speedBumpDarkMat,
+          );
+          bump.position.set(gx - 7 + i * 2.0, 0.185, isGate2 ? 112.6 : 110.6);
+          scene.add(bump);
         }
       }
 
@@ -1040,26 +1102,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         scene.add(gLawn);
       }
 
-      // Dashed internal road centerlines for clear avenue hierarchy
-      for (const rz of [80, 31, -11, -49, -100]) {
-        for (let x = -92; x <= 74; x += 11) {
-          if (rz === 80 && Math.abs(x + 5) < 12) continue;
-          const d = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5, 0.24)), laneWhiteMat);
-          d.rotation.x = -Math.PI / 2;
-          d.position.set(x, 0.14, rz);
-          scene.add(d);
-        }
-      }
-      for (const rx of [-96, 77]) {
-        for (let z = -94; z <= 76; z += 11) {
-          const d = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.24, 5)), laneWhiteMat);
-          d.rotation.x = -Math.PI / 2;
-          d.position.set(rx, 0.14, z);
-          scene.add(d);
-        }
-      }
-
-      addRoadLabel('ĐƯỜNG VÀNH ĐAI PHỤC VỤ TANG LỄ', -8, -100, 56, 3.6, 0, '#e2e8f0');
+      addRoadLabel('ĐƯỜNG VÀNH ĐAI', -8, -100, 30, 3.0, 0, '#d8d2bd');
 
       // === HÒN NON BỘ FOUNTAIN ROUNDABOUT (x = -5, z = 79.5) ===
       const hnbGroup = new THREE.Group();
@@ -1144,13 +1187,71 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         'LỐI XE MÁY KHÁCH HÀNG & KHU HÀNH CHÍNH A1',
         '#0369a1',
       );
+      // Cổng Đường vành đai (tang lễ & kỹ thuật) — trước đây 3D không dựng cổng
+      buildGateArch(
+        HOSPITAL_GATES.gate_rear.x,
+        HOSPITAL_GATES.gate_rear.z,
+        9.5,
+        'CỔNG ĐƯỜNG VÀNH ĐAI',
+        'LỐI TANG LỄ & KỸ THUẬT · TỪ TRẦN HƯNG ĐẠO – AN DƯƠNG VƯƠNG',
+        '#3f6e68',
+      );
+
+      // === BARIE SOẠC NGANG KIỂU VIỆT NAM (đỏ – trắng) TẠI CÁC CỔNG ===
+      const barrierMetalMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x4e5962, roughness: 0.48, metalness: 0.55 }),
+      );
+      const barrierRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.52 }));
+      const barrierWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf3ede0, roughness: 0.52 }));
+      const buildBarrier = (pivotX: number, pivotZ: number, armLength: number, baseY = 0.16) => {
+        const pivot = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 1.15, 0.36)), barrierMetalMat);
+        pivot.position.set(pivotX, baseY + 0.58, pivotZ);
+        pivot.castShadow = !isSoftwareGl;
+        scene.add(pivot);
+        const segCount = Math.max(4, Math.round(armLength / 1.05));
+        for (let i = 0; i < segCount; i++) {
+          const seg = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(armLength / segCount, 0.16, 0.1)),
+            i % 2 === 0 ? barrierRedMat : barrierWhiteMat,
+          );
+          seg.position.set(pivotX - (armLength / segCount) * (i + 0.5), baseY + 1.1, pivotZ);
+          scene.add(seg);
+        }
+      };
+      buildBarrier(HOSPITAL_GATES.gate1.x + 6.1, 111.4, 8.4, 0.14);
+      buildBarrier(HOSPITAL_GATES.gate2.x + 5.4, 112.6, 7.6, 0.14);
+      buildBarrier(HOSPITAL_GATES.gate_rear.x + 4.4, HOSPITAL_GATES.gate_rear.z, 7.8, 0.12);
+
+      // Chốt bảo vệ nhỏ tại Cổng số 2 (bên phải cổng, giữa trụ cổng và hàng rào)
+      const boothWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xebe4d4, roughness: 0.86 }));
+      const boothRoofMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3f6e68, roughness: 0.55, metalness: 0.25 }));
+      const boothGlassMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2c4b50, roughness: 0.18, metalness: 0.35 }));
+      const booth = new THREE.Group();
+      booth.position.set(85.9, 0.14, 108.9);
+      const boothBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.9, 0.5, 2.5)), boothWallMat);
+      boothBase.position.y = 0.25;
+      booth.add(boothBase);
+      const boothBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.7, 2.3, 2.3)), boothWallMat);
+      boothBody.position.y = 1.65;
+      boothBody.castShadow = !isSoftwareGl;
+      booth.add(boothBody);
+      for (const face of [{ x: 0, z: 1.16 }, { x: 1.36, z: 0 }]) {
+        const win = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(face.z !== 0 ? 1.7 : 0.08, 1.05, face.x !== 0 ? 1.5 : 0.08)), boothGlassMat);
+        win.position.set(face.x, 2.05, face.z);
+        booth.add(win);
+      }
+      const boothRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.4, 0.22, 3.0)), boothRoofMat);
+      boothRoof.position.y = 2.95;
+      boothRoof.castShadow = !isSoftwareGl;
+      booth.add(boothRoof);
+      scene.add(booth);
 
       // Perimeter low hospital fence along frontage (with gaps for Gate 1 & Gate 2)
-      const fenceWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 }));
+      const fenceWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe4decd, roughness: 0.86 }));
       const fenceSegments: [number, number][] = [
         [-104, -14],
         [4, 70],
-        [84, 104],
+        [88, 104],
       ];
       for (const [fx1, fx2] of fenceSegments) {
         const w = fx2 - fx1;
@@ -1158,6 +1259,44 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         fence.position.set((fx1 + fx2) / 2, 0.9, 106.5);
         scene.add(fence);
       }
+
+      // === BIỂN CHỈ DẪN THỰC TẾ (xanh/vàng/đỏ/xanh lá) ĐẶT TRÊN TRỤ INOX ===
+      const signPoleMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x4e5962, roughness: 0.46, metalness: 0.55 }),
+      );
+      const addPoleSign = (
+        text: string,
+        variant: 'blue' | 'yellow' | 'red' | 'green',
+        x: number,
+        z: number,
+        rotY = 0,
+        width = 4.8,
+        height = 1.25,
+        elevation = 2.7,
+      ) => {
+        const poleH = elevation + height / 2;
+        const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.065, 0.085, poleH, 8)), signPoleMat);
+        pole.position.set(x, 0.14 + poleH / 2, z);
+        scene.add(pole);
+        const tex = trackTex(createDirectionSignTexture(text, variant, maxAniso));
+        const mat = trackMat(
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }),
+        );
+        const sign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(width, height)), mat);
+        sign.position.set(x, elevation, z);
+        sign.rotation.y = rotY;
+        scene.add(sign);
+      };
+      // Ngoài cổng 1 (bên trái, hướng từ Hà Nội vào): khám bệnh & cấp cứu
+      addPoleSign('KHÁM BỆNH · A2 · B3  →', 'blue', -15.2, 109.6, 0, 5.4, 1.3, 2.75);
+      // Ngoài cổng 2 (bên trái cổng, cạnh PKK): gửi xe máy khách
+      addPoleSign('P  GỬI XE MÁY KHÁCH  →', 'blue', 70.0, 109.4, 0, 5.2, 1.25, 2.7);
+      // Trong khuôn viên: chỉ dẫn nhà thuốc, khám bệnh, cấp cứu, bãi ô tô
+      addPoleSign('NHÀ THUỐC  →', 'green', 5.2, 90.6, 0, 4.2, 1.15, 2.55);
+      addPoleSign('KHÁM BỆNH · A2 · A6  ←', 'yellow', -33.2, 72.6, 0, 5.4, 1.25, 2.6);
+      addPoleSign('CẤP CỨU 24/7  ←', 'red', -25.4, 72.6, 0, 4.8, 1.2, 2.6);
+      addPoleSign('P  GỬI XE Ô TÔ', 'blue', 48, -56.2, 0, 4.8, 1.2, 2.6);
+      addPoleSign('KHOA UNG BƯỚU · PHCN  →', 'yellow', 26.0, -24.6, 0, 5.6, 1.25, 2.6);
 
       // ================================================================
       // 3. ALL 33 HOSPITAL BUILDINGS WITH VERTICAL STANDING-EDGE SIGNAGE
@@ -1264,6 +1403,405 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       );
       nightEmissiveMaterials.push(emergencySignMat);
 
+      // ================================================================
+      // 2B. REALISTIC PARKING FACILITIES (PKK, PKC1, PKC2 motorbike sheds; PKO multi-storey car park)
+      //     Thay cho các "hộp mở mái" trước đây: mái tôn xanh khung thép, biển P, vạch kẻ ô đỗ,
+      //     xe máy/ô tô thật, tường chắn thấp — dựa trên nghiên cứu 05-parking-circulation.
+      // ================================================================
+      const createParkingLot = (block: HospitalBlock) => {
+        const group = new THREE.Group();
+        group.position.set(block.x, 0.25, block.z);
+        group.userData.blockId = block.id;
+
+        const plinthParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8a8579, roughness: 0.92 }));
+        const deckParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9d988d, roughness: 0.9 }));
+        const steelParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4e5962, roughness: 0.48, metalness: 0.55 }));
+        const roofBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2f5e86, roughness: 0.5, metalness: 0.36 }));
+        const roofBlueEdgeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x224763, roughness: 0.58, metalness: 0.3 }));
+        const parapetCreamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe7e0cf, roughness: 0.88 }));
+        const tyreMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f2428, roughness: 0.9 }));
+        const bikeBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.25 }));
+        const bikeDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2a2f35, roughness: 0.7 }));
+        const bikePlateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe9e4d4, roughness: 0.6 }));
+        const carBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.34 }));
+        const carGlassMat = trackMat(new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.14, metalness: 0.5, clearcoat: 0.8 }));
+
+        const plinth = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(block.w + 0.8, 0.55, block.d + 0.8)),
+          plinthParkMat,
+        );
+        plinth.position.y = 0.275;
+        plinth.receiveShadow = true;
+        group.add(plinth);
+
+        const hashString = (s: string): number => {
+          let h = 0x811c9dc5;
+          for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 0x01000193) >>> 0;
+          }
+          return h;
+        };
+        const pseudo = (seed: number, i: number): number => {
+          let x = (seed + Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+          x ^= x >>> 15;
+          x = Math.imul(x, 0x2c1b3c6d) >>> 0;
+          x ^= x >>> 12;
+          return (x >>> 0) / 4294967296;
+        };
+
+        // Selection ring (same contract as other blocks)
+        const ringGeo = trackGeo(new THREE.PlaneGeometry(block.w + 3.4, block.d + 3.4));
+        const ringMat = trackMat(
+          new THREE.MeshBasicMaterial({ color: 0xb3261e, transparent: true, opacity: 0.34, depthWrite: false }),
+        );
+        const selRing = new THREE.Mesh(ringGeo, ringMat);
+        selRing.rotation.x = -Math.PI / 2;
+        selRing.position.y = 0.05;
+        selRing.visible = false;
+        group.add(selRing);
+        selectionRings.set(block.id, selRing);
+
+        if (block.id === 'PKO') {
+          // --- Nhà để xe ô tô nhiều tầng (3 sàn theo sơ đồ, chưa khảo sát thực địa) ---
+          const levelYs = [0.62, 3.9, 7.16];
+          levelYs.forEach((ly, li) => {
+            const slab = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(block.w - 0.5, 0.3, block.d - 0.5)),
+              deckParkMat,
+            );
+            slab.position.y = ly;
+            slab.receiveShadow = true;
+            slab.castShadow = !isSoftwareGl && li === 0;
+            slab.userData.blockId = block.id;
+            group.add(slab);
+            interactableMeshes.push(slab);
+          });
+
+          // Cột bê tông lưới đều + tường lan can thấp các tầng + tường hậu kín
+          const colGeo = trackGeo(new THREE.BoxGeometry(0.55, 7.3, 0.55));
+          for (let ix = 0; ix < 5; ix++) {
+            const px = -block.w / 2 + 1.2 + (ix / 4) * (block.w - 2.4);
+            for (const pz of [-block.d / 2 + 1.1, 0, block.d / 2 - 1.1]) {
+              const col = new THREE.Mesh(colGeo, parapetCreamMat);
+              col.position.set(px, 4.0, pz);
+              col.castShadow = !isSoftwareGl;
+              group.add(col);
+            }
+          }
+          for (let li = 0; li < levelYs.length; li++) {
+            const py = levelYs[li] + 0.62;
+            const backWall = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(block.w - 0.3, 1.15, 0.2)),
+              parapetCreamMat,
+            );
+            backWall.position.set(0, py, -block.d / 2 + 0.35);
+            group.add(backWall);
+            for (const sx of [-1, 1]) {
+              const side = new THREE.Mesh(
+                trackGeo(new THREE.BoxGeometry(0.18, 1.05, block.d - 1.2)),
+                parapetCreamMat,
+              );
+              side.position.set(sx * (block.w / 2 - 0.42), py, 0);
+              group.add(side);
+              const frontCorner = new THREE.Mesh(
+                trackGeo(new THREE.BoxGeometry(6.2, 1.05, 0.18)),
+                parapetCreamMat,
+              );
+              frontCorner.position.set(sx * (block.w / 2 - 3.4), py, block.d / 2 - 0.42);
+              group.add(frontCorner);
+            }
+          }
+          const roof = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(block.w + 0.9, 0.14, block.d + 0.9)),
+            roofBlueMat,
+          );
+          roof.position.y = 7.95;
+          roof.castShadow = !isSoftwareGl;
+          roof.userData.blockId = block.id;
+          group.add(roof);
+          interactableMeshes.push(roof);
+          for (let r = 0; r < 9; r++) {
+            const rib = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(0.1, 0.05, block.d + 0.9)),
+              roofBlueEdgeMat,
+            );
+            rib.position.set(-block.w / 2 + 0.3 + (r / 8) * (block.w - 0.6), 8.04, 0);
+            group.add(rib);
+          }
+          const frontBeam = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(block.w + 1.0, 0.36, 0.18)),
+            roofBlueEdgeMat,
+          );
+          frontBeam.position.set(0, 7.86, block.d / 2 + 0.42);
+          group.add(frontBeam);
+
+          // Dốc dẫn xe lên tầng (ramp) ở gian phía Đông
+          const ramp = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.4, 0.28, 14.2)), deckParkMat);
+          ramp.position.set(block.w / 2 - 3.2, 2.0, 0.4);
+          ramp.rotation.x = -0.225;
+          group.add(ramp);
+
+          // Xe ô tô đỗ trên 3 sàn (InstancedMesh: thân + cabin, mỗi màu một biến thể)
+          const carPalette = [0xe8e8e4, 0x2f3438, 0xa9afb5, 0x203b5a, 0x7a2b2b, 0x284b46, 0xd8b25a, 0x5b6670];
+          const slots: Array<{ x: number; y: number; z: number }> = [];
+          for (let li = 0; li < levelYs.length; li++) {
+            const y = levelYs[li] + 0.3 + 0.42;
+            for (const z of [-block.d / 2 + 3.4, block.d / 2 - 3.4]) {
+              for (let ix = 0; ix < 9; ix++) {
+                const x = -block.w / 2 + 4.2 + ix * 3.65;
+                slots.push({ x, y, z });
+              }
+            }
+          }
+          const carSeed = hashString('PKO-cars');
+          const carSlots = slots.filter((_, i) => pseudo(carSeed, i) < 0.58);
+          const carBodies = new THREE.InstancedMesh(
+            trackGeo(new THREE.BoxGeometry(1.82, 0.78, 4.05)),
+            carBodyMat,
+            carSlots.length,
+          );
+          const carCabins = new THREE.InstancedMesh(
+            trackGeo(new THREE.BoxGeometry(1.56, 0.58, 2.05)),
+            carGlassMat,
+            carSlots.length,
+          );
+          carSlots.forEach((slot, i) => {
+            _dummyObj.position.set(slot.x, slot.y, slot.z);
+            _dummyObj.rotation.set(0, 0, 0);
+            _dummyObj.scale.set(1, 1, 1);
+            _dummyObj.updateMatrix();
+            carBodies.setMatrixAt(i, _dummyObj.matrix);
+            carBodies.setColorAt(i, _tempColor.setHex(carPalette[Math.floor(pseudo(carSeed + 7, i) * carPalette.length)]));
+            _dummyObj.position.set(slot.x, slot.y + 0.62, slot.z - 0.18);
+            _dummyObj.updateMatrix();
+            carCabins.setMatrixAt(i, _dummyObj.matrix);
+          });
+          carBodies.instanceMatrix.needsUpdate = true;
+          if (carBodies.instanceColor) carBodies.instanceColor.needsUpdate = true;
+          carCabins.instanceMatrix.needsUpdate = true;
+          carBodies.castShadow = !isSoftwareGl;
+          carBodies.userData.blockId = block.id;
+          group.add(carBodies, carCabins);
+          interactableMeshes.push(carBodies);
+
+          // Biển "P – GỬI XE Ô TÔ" gắn trên dầm mái phía trước, quay ra trục nội viện
+          const pkoSignTex = trackTex(createParkingSignTexture('GỬI XE Ô TÔ', 'car', maxAniso));
+          const pkoSignMat = trackMat(
+            new THREE.MeshBasicMaterial({ map: pkoSignTex, transparent: true, side: THREE.DoubleSide }),
+          );
+          const pkoSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.5, 2.45)), pkoSignMat);
+          pkoSign.position.set(0, 8.78, block.d / 2 + 0.5);
+          group.add(pkoSign);
+          const pkoSignBack = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(10.9, 2.8, 0.12)),
+            trackMat(new THREE.MeshStandardMaterial({ color: 0x1c5a9c, roughness: 0.55 })),
+          );
+          pkoSignBack.position.set(0, 8.78, block.d / 2 + 0.42);
+          group.add(pkoSignBack);
+
+          scene.add(group);
+          return;
+        }
+
+        // --- Nhà để xe máy có mái tôn xanh (PKK khách & PKC1/PKC2 cán bộ) ---
+        const longAxisX = block.w >= block.d;
+        const length = longAxisX ? block.w : block.d;
+        const depth = longAxisX ? block.d : block.w;
+        const deckTopLocal = 0.7;
+
+        const deck = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(block.w - 0.45, 0.16, block.d - 0.45)),
+          deckParkMat,
+        );
+        deck.position.y = 0.62;
+        deck.receiveShadow = true;
+        deck.userData.blockId = block.id;
+        group.add(deck);
+        interactableMeshes.push(deck);
+
+        // Mái tôn xanh hơi dốc + dầm viền + khung thép
+        const roofY = 3.98;
+        const roof = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(block.w + 0.85, 0.13, block.d + 0.95)),
+          roofBlueMat,
+        );
+        roof.position.y = roofY;
+        if (longAxisX) roof.rotation.x = block.id === 'PKK' ? -0.055 : 0.05;
+        else roof.rotation.z = 0.065;
+        roof.castShadow = !isSoftwareGl;
+        roof.userData.blockId = block.id;
+        group.add(roof);
+        interactableMeshes.push(roof);
+
+        const roofEdge = new THREE.Mesh(
+          longAxisX
+            ? trackGeo(new THREE.BoxGeometry(block.w + 0.95, 0.3, 0.17))
+            : trackGeo(new THREE.BoxGeometry(0.17, 0.3, block.d + 0.95)),
+          roofBlueEdgeMat,
+        );
+        if (longAxisX) roofEdge.position.set(0, roofY - 0.1, block.d / 2 + 0.47);
+        else roofEdge.position.set(block.w / 2 + 0.47, roofY - 0.1, 0);
+        group.add(roofEdge);
+
+        // Gân tôn trên mái
+        const ribCount = Math.max(6, Math.round(length / 3.2));
+        for (let r = 0; r < ribCount; r++) {
+          const rib = new THREE.Mesh(
+            longAxisX
+              ? trackGeo(new THREE.BoxGeometry(0.09, 0.045, block.d + 0.95))
+              : trackGeo(new THREE.BoxGeometry(block.w + 0.95, 0.045, 0.09)),
+            roofBlueEdgeMat,
+          );
+          if (longAxisX) rib.position.set(-block.w / 2 + 0.3 + (r / (ribCount - 1)) * (block.w - 0.6), roofY + 0.09, 0);
+          else rib.position.set(0, roofY + 0.09, -block.d / 2 + 0.3 + (r / (ribCount - 1)) * (block.d - 0.6));
+          group.add(rib);
+        }
+
+        // Cột thép
+        const colCount = Math.max(4, Math.round(length / 5.2) + 1);
+        const colGeo = trackGeo(new THREE.CylinderGeometry(0.12, 0.14, 3.35, 8));
+        for (let c = 0; c < colCount; c++) {
+          const pos = -length / 2 + 0.55 + (c / (colCount - 1)) * (length - 1.1);
+          for (const side of [-1, 1]) {
+            const col = new THREE.Mesh(colGeo, steelParkMat);
+            if (longAxisX) col.position.set(pos, deckTopLocal + 1.62, side * (depth / 2 - 0.42));
+            else col.position.set(side * (depth / 2 - 0.42), deckTopLocal + 1.62, pos);
+            col.castShadow = !isSoftwareGl;
+            group.add(col);
+          }
+        }
+
+        // Tường thấp phía sau (chắn mưa/nắng), phía trước để mở
+        const backWall = new THREE.Mesh(
+          longAxisX
+            ? trackGeo(new THREE.BoxGeometry(block.w - 0.4, 1.35, 0.2))
+            : trackGeo(new THREE.BoxGeometry(0.2, 1.35, block.d - 0.4)),
+          parapetCreamMat,
+        );
+        if (longAxisX) backWall.position.set(0, deckTopLocal + 0.68, -block.d / 2 + 0.42);
+        else backWall.position.set(-block.w / 2 + 0.42, deckTopLocal + 0.68, 0);
+        group.add(backWall);
+
+        // Vạch kẻ ô đỗ xe máy (InstancedMesh) — theo đúng chiều dài bãi, không chia theo chiều rộng
+        const stallWidth = 0.95;
+        const rowOffset = depth >= 8 ? depth * 0.236 : depth * 0.25;
+        const rowPositions = [-rowOffset, rowOffset];
+        const stallCount = Math.max(6, Math.floor((length - 1.4) / stallWidth));
+        const stallStart = -((stallCount - 1) * stallWidth) / 2;
+        const stallLineLen = Math.max(2.2, Math.min(3.4, depth * 0.42));
+        const lineGeo = trackGeo(new THREE.PlaneGeometry(0.075, stallLineLen));
+        lineGeo.rotateX(-Math.PI / 2);
+        const lineInst = new THREE.InstancedMesh(lineGeo, laneWhiteMat, (stallCount + 1) * rowPositions.length);
+        let lineIdx = 0;
+        const bikeSlots: Array<{ x: number; z: number; rot: number; color: number }> = [];
+        const bikePalette = [0x22272e, 0x8e2f2a, 0xe6e2d6, 0x25466e, 0x3d4a55, 0xa86c22, 0x1f5c58, 0x6b7280];
+        const bikeSeed = hashString(block.id + '-bikes');
+        for (const rowZ of rowPositions) {
+          for (let s = 0; s <= stallCount; s++) {
+            const pos = stallStart + s * stallWidth;
+            _dummyObj.position.set(
+              longAxisX ? pos : rowZ,
+              deckTopLocal + 0.015,
+              longAxisX ? rowZ : pos,
+            );
+            _dummyObj.rotation.set(0, longAxisX ? 0 : Math.PI / 2, 0);
+            _dummyObj.scale.set(1, 1, 1);
+            _dummyObj.updateMatrix();
+            lineInst.setMatrixAt(lineIdx++, _dummyObj.matrix);
+          }
+          for (let s = 0; s < stallCount; s++) {
+            const occ = pseudo(bikeSeed, s + (rowZ > 0 ? 500 : 0));
+            if (occ > 0.72) continue;
+            const pos = stallStart + (s + 0.5) * stallWidth;
+            const jitter = (pseudo(bikeSeed + 3, s) - 0.5) * 0.12;
+            bikeSlots.push({
+              x: longAxisX ? pos + jitter : rowZ + (pseudo(bikeSeed + 5, s) - 0.5) * 0.3,
+              z: longAxisX ? rowZ + (pseudo(bikeSeed + 5, s) - 0.5) * 0.3 : pos + jitter,
+              rot: longAxisX ? (rowZ > 0 ? 0 : Math.PI) + (pseudo(bikeSeed + 9, s) - 0.5) * 0.16 : (rowZ > 0 ? Math.PI / 2 : -Math.PI / 2) + (pseudo(bikeSeed + 9, s) - 0.5) * 0.16,
+              color: bikePalette[Math.floor(pseudo(bikeSeed + 11, s) * bikePalette.length)],
+            });
+          }
+        }
+        lineInst.instanceMatrix.needsUpdate = true;
+        group.add(lineInst);
+
+        if (bikeSlots.length > 0) {
+          const bodyGeo = trackGeo(new THREE.BoxGeometry(0.44, 0.46, 1.34));
+          const seatGeo = trackGeo(new THREE.BoxGeometry(0.36, 0.13, 0.66));
+          const frontGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.78, 0.2));
+          const wheelGeo = trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.11, 10));
+          wheelGeo.rotateZ(Math.PI / 2);
+          const plateGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.16, 0.04));
+          const bikeBodies = new THREE.InstancedMesh(bodyGeo, bikeBodyMat, bikeSlots.length);
+          const bikeSeats = new THREE.InstancedMesh(seatGeo, bikeDarkMat, bikeSlots.length);
+          const bikeFronts = new THREE.InstancedMesh(frontGeo, bikeBodyMat, bikeSlots.length);
+          const bikeWheels = new THREE.InstancedMesh(wheelGeo, tyreMat, bikeSlots.length * 2);
+          const bikePlates = new THREE.InstancedMesh(plateGeo, bikePlateMat, bikeSlots.length);
+          const place = (inst: THREE.InstancedMesh, idx: number, slot: { x: number; z: number; rot: number }, dx: number, y: number, dz: number) => {
+            const cos = Math.cos(slot.rot);
+            const sin = Math.sin(slot.rot);
+            _dummyObj.position.set(slot.x + dx * cos + dz * sin, y, slot.z - dx * sin + dz * cos);
+            _dummyObj.rotation.set(0, slot.rot, 0);
+            _dummyObj.scale.set(1, 1, 1);
+            _dummyObj.updateMatrix();
+            inst.setMatrixAt(idx, _dummyObj.matrix);
+          };
+          bikeSlots.forEach((slot, i) => {
+            place(bikeBodies, i, slot, 0, deckTopLocal + 0.62, 0.02);
+            bikeBodies.setColorAt(i, _tempColor.setHex(slot.color));
+            place(bikeSeats, i, slot, 0, deckTopLocal + 0.9, -0.22);
+            place(bikeFronts, i, slot, 0, deckTopLocal + 0.9, 0.56);
+            bikeFronts.setColorAt(i, _tempColor.setHex(slot.color));
+            place(bikeWheels, i * 2, slot, 0, deckTopLocal + 0.25, 0.62);
+            place(bikeWheels, i * 2 + 1, slot, 0, deckTopLocal + 0.25, -0.62);
+            place(bikePlates, i, slot, 0, deckTopLocal + 0.58, -0.7);
+          });
+          for (const inst of [bikeBodies, bikeSeats, bikeFronts, bikeWheels, bikePlates]) {
+            inst.instanceMatrix.needsUpdate = true;
+            if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+            inst.castShadow = !isSoftwareGl && inst === bikeBodies;
+            group.add(inst);
+          }
+          bikeBodies.userData.blockId = block.id;
+          interactableMeshes.push(bikeBodies);
+        }
+
+        // Vạch dừng lối vào bãi phía trước
+        const entryBar = new THREE.Mesh(
+          longAxisX
+            ? trackGeo(new THREE.PlaneGeometry(5.0, 0.22))
+            : trackGeo(new THREE.PlaneGeometry(0.22, 5.0)),
+          laneWhiteMat,
+        );
+        entryBar.rotation.x = -Math.PI / 2;
+        if (longAxisX) entryBar.position.set(-block.w / 2 + 5.2, 0.72, block.d / 2 - 0.2);
+        else entryBar.position.set(block.w / 2 - 0.2, 0.72, block.d / 2 - 5.5);
+        group.add(entryBar);
+
+        // Biển xanh "P" + nhãn gửi xe (xe máy khách / cán bộ) gắn trên diềm mái phía trước
+        const parkingLabel =
+          block.id === 'PKK' ? 'GỬI XE MÁY KHÁCH' : 'GỬI XE MÁY CÁN BỘ';
+        const parkSignTex = trackTex(createParkingSignTexture(parkingLabel, 'motorbike', maxAniso));
+        const parkSignMat = trackMat(
+          new THREE.MeshBasicMaterial({ map: parkSignTex, transparent: true, side: THREE.DoubleSide }),
+        );
+        const parkSign = new THREE.Mesh(
+          trackGeo(
+            longAxisX ? new THREE.PlaneGeometry(8.4, 1.95) : new THREE.PlaneGeometry(7.2, 1.7),
+          ),
+          parkSignMat,
+        );
+        if (longAxisX) parkSign.position.set(-block.w * 0.18, roofY + 1.15, block.d / 2 + 0.5);
+        else {
+          parkSign.rotation.y = -Math.PI / 2;
+          parkSign.position.set(-(block.w / 2 + 0.5), roofY + 1.05, block.d / 2 - 8.5);
+        }
+        group.add(parkSign);
+
+        scene.add(group);
+      };
+
       const buildHospitalBlock = (block: HospitalBlock, blockIdx: number) => {
         const group = new THREE.Group();
         group.position.set(block.x, 0.25, block.z);
@@ -1272,6 +1810,11 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         const floorH =
           block.floors >= 2 ? 4.35 : block.roofType === 'shed' ? 3.2 : 3.9;
         const bodyH = block.floors * floorH;
+
+        if (block.id === 'PKK' || block.id === 'PKC1' || block.id === 'PKC2' || block.id === 'PKO') {
+          createParkingLot(block);
+          return;
+        }
 
         // 0. Soft Ambient Occlusion Contact Shadow grounding apron
         const aoPlane = new THREE.Mesh(
@@ -1335,10 +1878,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           // 2. Photorealistic PBR architectural wall volume with PERMANENT OPEN-ROOF FLOORPLAN TOP!
           const is24h = block.id === 'B4' || block.id === 'B3' || block.id === 'B6' || block.id === 'BV';
           const frontFacadeTex = trackTex(
-            createHospitalFacadeTexture(block.floors, block.w, block.category, maxAniso),
+            createHospitalFacadeTexture(block.floors, block.w, block.category, maxAniso, block.id),
           );
           const sideFacadeTex = trackTex(
-            createHospitalFacadeTexture(block.floors, block.d, block.category, maxAniso),
+            createHospitalFacadeTexture(block.floors, block.d, block.category, maxAniso, block.id),
           );
           const frontBumpTex = trackTex(
             createHospitalBumpTexture(block.floors, block.w, maxAniso),
@@ -1933,15 +2476,17 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       }
 
       const ctxWallPublicMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.84 }),
+        new THREE.MeshStandardMaterial({ color: 0xe8e1d0, roughness: 0.86 }),
       );
       const ctxWallResMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xe2e4e8, roughness: 0.88 }),
+        new THREE.MeshStandardMaterial({ color: 0xe9ddc6, roughness: 0.88 }),
       );
+      // Mái nhà phố xung quanh: ngói đỏ nâu / nâu sẫm / xám (đặc trưng khu dân cư Hòa Bình)
       const ctxCapPalette = [
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xd2d8e0, roughness: 0.86 })),
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xc5ced8, roughness: 0.86 })),
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.88 })),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0xa9553f, roughness: 0.82 })),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0x95493a, roughness: 0.84 })),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0xb5684f, roughness: 0.82 })),
+        trackMat(new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.86 })),
       ];
 
       for (let bi = 0; bi < REAL_SURROUNDING_BUILDINGS.length; bi++) {
@@ -2030,12 +2575,12 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           clearcoat: 0.8,
         }),
       );
+      // Xe chờ đón/trả khách đúng chỗ: sát lề trục Đông trước bãi ô tô PKO (không đỗ trước Phòng Bảo vệ,
+      // Nhà thuốc hay trong lòng Nhà A2/A1 như trước đây). Xe trong bãi PKO do createParkingLot dựng.
       const parkedSpots: [number, number, number][] = [
-        [-22, 74, 0], [-18, 74, 0], [12, 74, 0], [16, 74, 0],
-        [42, -55, Math.PI / 2], [48, -55, Math.PI / 2], [54, -55, Math.PI / 2],
-        [-58, -5, 0], [-53, -5, 0], [64, 42, 0], [64, 48, 0],
-        [-38, 92, Math.PI / 2], [-31, 92, Math.PI / 2], [24, 92, Math.PI / 2], [31, 92, Math.PI / 2],
-        [-76, 30, 0], [-71, 30, 0], [68, 22, 0],
+        [33, -56.4, 0],
+        [37.5, -56.4, 0],
+        [60.5, -56.4, 0],
       ];
       const carBodiesInst = new THREE.InstancedMesh(carBodyGeo, carBodyInstMat, parkedSpots.length);
       const carCabinsInst = new THREE.InstancedMesh(carTopGeo, carGlassInstMat, parkedSpots.length);
@@ -2058,16 +2603,70 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       carCabinsInst.computeBoundingSphere();
       scene.add(carBodiesInst, carCabinsInst);
 
-      // Parked 3D Emergency Ambulances stationed at Nhà B4 (Hồi sức Cấp cứu) & Cổng số 1 bay
+      // Xe cứu thương đỗ tại vịnh cấp cứu phía Đông Nhà B4 (x ≈ -38,6; z 53,5 & 57,2) — KHÔNG đỗ trong lòng A2.
       const parkedAmb1 = createAmbulanceMesh();
-      parkedAmb1.position.set(-54, 0.25, 69);
-      parkedAmb1.rotation.y = Math.PI / 2;
+      parkedAmb1.position.set(-38.6, 0.25, 53.4);
+      parkedAmb1.rotation.y = -Math.PI / 2;
       scene.add(parkedAmb1);
 
       const parkedAmb2 = createAmbulanceMesh();
-      parkedAmb2.position.set(-64, 0.25, 73);
-      parkedAmb2.rotation.y = 0;
+      parkedAmb2.position.set(-38.6, 0.25, 57.3);
+      parkedAmb2.rotation.y = -Math.PI / 2;
       scene.add(parkedAmb2);
+
+      // === VỊNH CẤP CỨU TRƯỚC SẢNH ĐÔNG NHÀ B4 ===
+      // Sàn bê tông sơn vạch đỏ, mái che đúc hẫng từ tường Đông B4 (không cản trục nội viện x≈-34).
+      const bayRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.82 }));
+      const bayConcreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xbdb6a7, roughness: 0.9 }));
+      const bayFloor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.4, 0.1, 11.4)), bayConcreteMat);
+      bayFloor.position.set(-39.3, 0.24, 55.5);
+      bayFloor.receiveShadow = true;
+      scene.add(bayFloor);
+      for (const zz of [50.2, 60.8]) {
+        const redLine = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.0, 0.3)), bayRedMat);
+        redLine.rotation.x = -Math.PI / 2;
+        redLine.position.set(-39.3, 0.3, zz);
+        scene.add(redLine);
+      }
+      // Chữ "CẤP CỨU" sơn trên mặt vịnh (dùng lại createRoadMarkingTexture)
+      const bayTextTex = trackTex(createRoadMarkingTexture('CẤP CỨU', '#c62828', maxAniso, '#ffffff'));
+      const bayTextMat = trackMat(
+        new THREE.MeshBasicMaterial({ map: bayTextTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }),
+      );
+      const bayText = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.2, 1.5)), bayTextMat);
+      bayText.rotation.x = -Math.PI / 2;
+      bayText.position.set(-39.3, 0.305, 50.9);
+      scene.add(bayText);
+
+      const canopyCreamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf0e9d8, roughness: 0.82 }));
+      const canopyDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.8, 0.26, 12.0)), canopyCreamMat);
+      canopyDeck.position.set(-39.1, 4.62, 55.5);
+      canopyDeck.castShadow = !isSoftwareGl;
+      scene.add(canopyDeck);
+      const canopyRedFascia = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, 0.72, 12.1)), bayRedMat);
+      canopyRedFascia.position.set(-36.25, 4.48, 55.5);
+      scene.add(canopyRedFascia);
+      const emergencyCanopyTex = trackTex(
+        createCanopySignTexture('CẤP CỨU 24/7', '#c62828', '#ffffff', maxAniso),
+      );
+      const emergencyCanopyMat = trackMat(
+        new THREE.MeshBasicMaterial({ map: emergencyCanopyTex, transparent: true, side: THREE.DoubleSide }),
+      );
+      const emergencyCanopySign = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(8.2, 1.25)),
+        emergencyCanopyMat,
+      );
+      emergencyCanopySign.rotation.y = Math.PI / 2;
+      emergencyCanopySign.position.set(-36.1, 4.52, 55.5);
+      scene.add(emergencyCanopySign);
+      // Hai thanh chống nghiêng kiểu console từ tường B4 đỡ mép mái
+      const bracketMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5b646a, roughness: 0.45, metalness: 0.55 }));
+      for (const zz of [51.2, 59.8]) {
+        const bracket = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.16, 5.6)), bracketMat);
+        bracket.position.set(-39.2, 4.4, zz);
+        bracket.rotation.z = 0.0;
+        scene.add(bracket);
+      }
 
       // ================================================================
       // 6. ULTRA-DETAILED LUSH MULTI-LEAF 3D TREES, ROYAL PALMS & FLOWERING HEDGES
@@ -2081,13 +2680,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         palm.position.set(tx, 0.14, 109.2);
         greeneryGroup.add(palm);
       }
-      // Additional palms framing the center median of Đường Cù Chính Lan
-      for (const mx of [-92, -64, -36, 22, 48, 102]) {
-        const medPalm = createPalmTree(0.82);
-        medPalm.position.set(mx, 0.2, 130);
-        greeneryGroup.add(medPalm);
-      }
-
       // Collect 72 lush multi-branch, multi-leaf broadleaf trees across campus & boulevards!
       const broadleafSpecs: [number, number, number, number, 'green' | 'violet' | 'flame'][] = [];
       // West boulevard row (Trần Hưng Đạo side)
@@ -2828,16 +3420,16 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           skyUniforms['rayleigh'].value = 1.55;
           skyUniforms['mieCoefficient'].value = 0.005;
 
-          scene.environmentIntensity = 0.88;
-          fogColorHex = 0xd4e8fa;
+          scene.environmentIntensity = 0.78;
+          fogColorHex = 0xd9e4e6;
           baseFogDensity = 0.00088;
-          sunLight.color.setHex(0xfff8ec);
-          sunLight.intensity = 1.52;
+          sunLight.color.setHex(0xffefd2);
+          sunLight.intensity = 1.85;
           sunLight.position.set(-140, 215, 165);
-          hemiLight.color.setHex(0xe0f2fe);
-          hemiLight.groundColor.setHex(0x9ab094);
-          hemiLight.intensity = 0.9;
-          renderer.toneMappingExposure = 1.08;
+          hemiLight.color.setHex(0xdfeaf0);
+          hemiLight.groundColor.setHex(0x94a58a);
+          hemiLight.intensity = 0.62;
+          renderer.toneMappingExposure = 1.0;
 
           for (const em of nightEmissiveMaterials) em.emissiveIntensity = 0;
           emergencySignMat.emissiveIntensity = 0.25;

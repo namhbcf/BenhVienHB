@@ -150,14 +150,23 @@ test('có điểm xuất phát thì tính thêm thời gian tới cổng, không
   assert.ok(fallback.approachMinutes !== null);
 });
 
-test('ghi chú BHYT/VNeID, hotline và tóm tắt luôn có nội dung tiếng Việt', () => {
+test('ghi chú BHYT/giấy tờ, hotline và tóm tắt luôn có nội dung tiếng Việt', () => {
   const journey = buildPatientJourney({ travelMode: 'foot', gateId: 'auto' });
 
   assert.match(journey.hotline, /^0\d{3}\.\d{3}\.\d{3}$/);
   assert.ok(PATIENT_JOURNEY_INSURANCE_NOTES.length >= 4);
   assert.equal(journey.insuranceNotes, PATIENT_JOURNEY_INSURANCE_NOTES);
   assert.ok(journey.insuranceNotes.some((note) => note.includes('BHYT')));
-  assert.ok(journey.insuranceNotes.some((note) => note.includes('VNeID')));
+  assert.ok(journey.insuranceNotes.some((note) => note.includes('CCCD')));
+  // Không còn khẳng định/khuyến khích thanh toán QR, VietQR hay kiosk chưa được xác minh.
+  const allNotes = [
+    ...journey.insuranceNotes,
+    ...journey.steps.flatMap((step) => step.notes),
+  ].join('\n');
+  assert.doesNotMatch(allNotes, /VietQR|QR|kiosk|Kiosk|VNeID/i);
+  assert.match(allNotes, /quầy thu viện phí|theo hướng dẫn/i);
+  // Cấp cứu phải hướng tới số 115 / Nhà B4 thay vì chỉ gọi hotline.
+  assert.ok(journey.insuranceNotes.some((note) => /115/.test(note) && /B4/.test(note)));
   assert.ok(journey.entryInstructions.includes(journey.gate.shortName));
   assert.ok(journey.summary.includes('bước'));
   assert.ok(journey.summary.length > 0);

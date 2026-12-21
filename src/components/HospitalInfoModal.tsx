@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  Award,
   Building2,
   CloudSun,
   Compass,
-  Cpu,
   ExternalLink,
   Globe,
-  Handshake,
   MapPin,
   Phone,
   RefreshCw,
@@ -22,11 +19,6 @@ import {
   HOSPITAL_PROFILE_2026,
 } from '../data/hospitalData';
 import {
-  CENTRAL_HOSPITAL_PARTNERS,
-  DIGITAL_HEALTH_SYSTEMS,
-  ECOSYSTEM_PARTNERS,
-} from '../data/partnersData';
-import {
   HOSPITAL_HISTORY_MILESTONES,
   PATIENT_CHECKUP_STEPS,
 } from '../data/youtubeVideos';
@@ -38,7 +30,7 @@ import {
 import { CAMPUS_GEO_ORIGIN } from '../utils/geoProjection';
 import type { DigitalHealthTab } from './DigitalHealthModal';
 
-export type HospitalInfoTab = 'overview' | 'partners' | 'history' | 'departments' | 'sources';
+export type HospitalInfoTab = 'overview' | 'history' | 'departments' | 'sources';
 
 interface HospitalInfoModalProps {
   open: boolean;
@@ -50,6 +42,10 @@ interface HospitalInfoModalProps {
   onRefreshOsm?: () => void;
   refreshingOsm?: boolean;
   onFocusBlock?: (blockId: string) => void;
+  /**
+   * @deprecated Không còn mục mạng lưới đối tác/y tế số nên prop này không được dùng.
+   * Giữ lại dưới dạng tuỳ chọn để tương thích tạm thời với App.tsx (có thể bỏ khi App ngừng truyền).
+   */
   onOpenDigitalHealth?: (tab: DigitalHealthTab) => void;
 }
 
@@ -63,7 +59,6 @@ export function HospitalInfoModal({
   onRefreshOsm,
   refreshingOsm = false,
   onFocusBlock,
-  onOpenDigitalHealth,
 }: HospitalInfoModalProps) {
   const [tab, setTab] = useState<HospitalInfoTab>(initialTab);
 
@@ -89,7 +84,7 @@ export function HospitalInfoModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Hồ sơ thực tế 12/2026, mạng lưới đối tác tuyến Trung ương và dữ liệu miễn phí"
+      aria-label="Hồ sơ bệnh viện: tổng quan, lịch sử, khoa phòng và nguồn dữ liệu"
       className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4"
       style={{ backgroundColor: 'color-mix(in srgb, var(--hb-ink) 58%, transparent)' }}
       onClick={onClose}
@@ -128,11 +123,10 @@ export function HospitalInfoModal({
           className="flex flex-wrap items-center border-b border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-5 sm:px-6"
         >
           {[
-            { id: 'overview', label: 'Tổng quan 12/2026' },
-            { id: 'partners', label: 'Đối tác & Y tế số' },
+            { id: 'overview', label: 'Tổng quan' },
             { id: 'history', label: 'Lịch sử & Quy trình' },
             { id: 'departments', label: 'Ban ngành & 45 Khoa' },
-            { id: 'sources', label: 'API Miễn phí' },
+            { id: 'sources', label: 'Nguồn dữ liệu' },
           ].map((t) => (
             <button
               key={t.id}
@@ -289,150 +283,6 @@ export function HospitalInfoModal({
                 </a>
               </div>
             </>
-          )}
-
-          {tab === 'partners' && (
-            <div className="space-y-5">
-              {/* Central-Level Hospital Network */}
-              <div>
-                <div className="mb-3 flex items-center gap-2 border-b border-[var(--hb-line)] pb-2">
-                  <Handshake aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
-                  <h3 className="hb-title text-[15px] leading-snug">
-                    Mạng lưới Đối tác Bệnh viện Tuyến Trung ương & Bệnh viện Vệ tinh
-                  </h3>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {CENTRAL_HOSPITAL_PARTNERS.map((p) => (
-                    <div
-                      key={p.id}
-                      className="hb-sheet-flat flex flex-col justify-between p-4"
-                    >
-                      <div>
-                        <div className="hb-eyebrow text-[var(--hb-accent)]">
-                          {p.tier}
-                        </div>
-                        <div className="hb-title mt-1.5 text-[15px] leading-snug">
-                          {p.name}
-                        </div>
-                        <p className="hb-soft mt-1.5 text-xs leading-relaxed">
-                          {p.scope}
-                        </p>
-                        <div className="hb-muted mt-2 text-[11px] leading-relaxed">
-                          Chuyên khoa: {p.specialties.join(' · ')}
-                        </div>
-                      </div>
-                      {onFocusBlock && (
-                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--hb-line)] pt-2.5">
-                          <span className="hb-eyebrow mr-1">
-                            Xem trên 3D:
-                          </span>
-                          {p.linkedBlockIds.map((bId) => (
-                            <button
-                              key={bId}
-                              type="button"
-                              onClick={() => {
-                                onFocusBlock(bId);
-                                onClose();
-                              }}
-                              className="hb-chip px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--hb-accent)]"
-                            >
-                              {bId}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Digital Health Architecture (Vietnam Digital Awards) */}
-              <div>
-                <div className="mb-3 flex items-center gap-2 border-b border-[var(--hb-line)] pb-2">
-                  <Cpu aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
-                  <h3 className="hb-title text-[15px] leading-snug">
-                    Hạ tầng Chuyển đổi số Y tế (EMR · HIS · LIS · PACS)
-                  </h3>
-                </div>
-                <div className="hb-sheet-flat divide-y divide-[var(--hb-line)] overflow-hidden">
-                  {DIGITAL_HEALTH_SYSTEMS.map((sys) => (
-                    <div
-                      key={sys.id}
-                      className="flex flex-col justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-[2px] border border-[var(--hb-line-strong)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--hb-brand)]">
-                            {sys.code}
-                          </span>
-                          <span className="text-[13px] font-semibold text-[var(--hb-ink)]">
-                            {sys.name}
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--hb-gold)]">
-                            <Award aria-hidden="true" className="h-3 w-3 shrink-0" />
-                            {sys.badge}
-                          </span>
-                        </div>
-                        <p className="hb-soft mt-1 text-xs leading-relaxed">
-                          {sys.description}
-                        </p>
-                      </div>
-                      {sys.linkedBlockId && onFocusBlock && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onFocusBlock(sys.linkedBlockId!);
-                            onClose();
-                          }}
-                          className="hb-chip shrink-0 self-start font-mono text-[11px] font-bold sm:self-center"
-                        >
-                          Nhà {sys.linkedBlockId}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Payment, Banking, Insurance & Citizen ID Partners */}
-              <div>
-                <h3 className="hb-title mb-3 border-b border-[var(--hb-line)] pb-2 text-[15px] leading-snug">
-                  Đối tác Thanh toán số, Bảo hiểm & Định danh Công dân (Bên thứ 5)
-                </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {ECOSYSTEM_PARTNERS.map((ep) => (
-                    <div
-                      key={ep.id}
-                      className="flex flex-col justify-between border-l-2 border-[var(--hb-gold)] bg-[var(--hb-surface-2)] py-2.5 pr-3 pl-3.5"
-                    >
-                      <div>
-                        <div className="hb-eyebrow">
-                          {ep.category}
-                        </div>
-                        <div className="mt-1 text-[13px] font-semibold text-[var(--hb-ink)]">
-                          {ep.name}
-                        </div>
-                        <p className="hb-soft mt-1 text-xs leading-relaxed">
-                          {ep.summary}
-                        </p>
-                      </div>
-                      {ep.modalTab && onOpenDigitalHealth && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            onOpenDigitalHealth(ep.modalTab!);
-                          }}
-                          className="hb-link mt-2.5 self-start text-[11px]"
-                        >
-                          {ep.actionLabel} →
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
           )}
 
           {tab === 'history' && (
@@ -707,7 +557,7 @@ export function HospitalInfoModal({
                 },
                 {
                   name: 'Tiện ích người bệnh',
-                  detail: 'Hướng dẫn giấy tờ BHYT/VNeID, tổng đài bệnh viện, quy trình khám và phiếu chuẩn bị đi khám (lưu trên thiết bị, không gửi lên hệ thống bệnh viện).',
+                  detail: 'Sổ tay chuẩn bị đi khám tĩnh: giấy tờ nên mang, bốn bước khám, tổng đài bệnh viện và lối vào theo phương tiện. Không thu thập thông tin cá nhân, không tạo mã đặt khám hay mã thanh toán; không gửi dữ liệu lên hệ thống bệnh viện.',
                   status: 'Thông tin tham khảo',
                 },
               ].map((item) => (

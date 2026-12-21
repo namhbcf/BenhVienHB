@@ -52,10 +52,13 @@ const INPATIENT_BLOCKS = new Set([
 const DIAGNOSTIC_BLOCKS = new Set(['B3', 'B16', 'KD']);
 const OFFICE_BLOCKS = new Set(['A1', 'A2', 'A6', 'PCCC']);
 const SERVICE_BLOCKS = new Set(['PKK', 'PKC1', 'PKC2', 'PKO', 'CT', 'ST', 'TH', 'HM', 'BV', 'ĐT']);
+/** Bãi giữ xe: chưa có giờ phục vụ chính thức được xác minh → không bịa khung giờ. */
+const PARKING_BLOCKS = new Set(['PKK', 'PKC1', 'PKC2', 'PKO']);
 const STAFF_ONLY_BLOCKS = new Set(['C14', 'TN', 'TB', 'GAS', 'TD', 'NXNT', 'XLNT']);
 
 const OFFICE_HOURS = 'T2–T6: 07:00–11:30 & 13:30–17:00';
-const SERVICE_HOURS = 'Hằng ngày: 06:30–19:00';
+const PARKING_HOURS = 'Theo giờ phục vụ · hỏi bảo vệ tại cổng';
+const SERVICE_HOURS = 'Theo giờ phục vụ · hỏi nhân viên tại khối';
 const DIAGNOSTIC_HOURS = 'T2–T7: 07:00–17:00 · Cấp cứu xét nghiệm 24/7';
 
 /**
@@ -128,7 +131,7 @@ export function getBlockOperatingInfo(blockId: string): BlockOperatingInfo {
       blockId,
       mode: 'service_hours',
       badge: 'Giờ phục vụ',
-      schedule: SERVICE_HOURS,
+      schedule: PARKING_BLOCKS.has(blockId) ? PARKING_HOURS : SERVICE_HOURS,
       open24h: blockId === 'BV',
       emergencyEntry: false,
       note: blockId === 'BV' ? 'Phòng bảo vệ trực 24/7 tại Cổng số 1.' : undefined,

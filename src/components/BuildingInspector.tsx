@@ -12,7 +12,6 @@ import {
   CATEGORY_LABELS,
   HOSPITAL_GATES,
   HOSPITAL_LEADERSHIP_2026,
-  HOSPITAL_PROFILE_2026,
   type HospitalBlock,
 } from '../data/hospitalData';
 import { getBlockOperatingInfo } from '../utils/operatingHours';
@@ -166,7 +165,7 @@ export function BuildingInspector({
               style={{ color: 'var(--hb-gold)' }}
             >
               <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Ban Giám đốc Bệnh viện (Tầng 3)
+              Ban Giám đốc Bệnh viện (Tầng 2 · Nhà A1)
             </div>
             <div className="space-y-1.5">
               {HOSPITAL_LEADERSHIP_2026.map((leader) => (
@@ -260,10 +259,11 @@ export function BuildingInspector({
               aria-hidden="true"
               style={{ color: 'var(--hb-brand)' }}
             />
-            Đặt lịch
+            Chuẩn bị đi khám
           </button>
           <a
-            href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
+            href="tel:115"
+            aria-label="Gọi cấp cứu 115"
             className="hb-btn min-h-11 gap-1.5 border-[color:var(--hb-accent)] bg-[var(--hb-accent-soft)] px-2 py-2 text-[11.5px] font-semibold leading-tight text-[color:var(--hb-accent)] transition-colors hover:bg-[var(--hb-accent)] hover:text-[color:var(--hb-on-accent)]"
           >
             <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

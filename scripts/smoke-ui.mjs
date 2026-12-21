@@ -33,6 +33,7 @@ if (useSwiftShader) {
 
 const failures = [];
 const consoleErrors = [];
+const aiRequests = [];
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args });
 const context = await browser.newContext({
@@ -48,6 +49,9 @@ page.on('console', (msg) => {
   if (msg.type() === 'error') consoleErrors.push(msg.text());
 });
 page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`));
+page.on('request', (req) => {
+  if (/\/api\/ai\//i.test(req.url())) aiRequests.push(req.url());
+});
 
 const expect = (condition, label) => {
   if (condition) {
@@ -67,6 +71,10 @@ expect(bodyText.length > 50, 'trang render có nội dung');
 expect(bodyText.includes('Bệnh viện') || bodyText.includes('BVĐK'), 'có tiêu đề bệnh viện');
 expect(!bodyText.includes('Không hiển thị được giao diện 3D'), 'không rơi vào màn hình lỗi');
 expect(true, 'kiểm tra WebGL fallback (không crash)');
+expect(
+  !/AI Studio|Gemini|Veo|Thuyết minh AI|Nghe AI|VietQR|Bảo Việt|VNeID|Kiosk/i.test(bodyText),
+  'giao diện không còn tính năng AI / nội dung y tế số giả lập',
+);
 
 if (useSwiftShader) {
   const canvas = page.locator('[data-testid="hospital-3d-viewport"] canvas');
@@ -121,6 +129,27 @@ if ((await emergencyBtn.count()) > 0) {
   expect((await dialog.count()) === 0, 'Escape đóng thẻ cấp cứu');
 }
 
+// --- Sổ tay Gửi xe & lối vào (dữ liệu bãi đỗ thực tế) ---
+const parkingBtn = page.getByRole('button', { name: /Gửi xe và lối vào khuôn viên/i });
+if ((await parkingBtn.count()) > 0 && (await parkingBtn.first().isVisible().catch(() => false))) {
+  await parkingBtn.first().click();
+  await page.waitForTimeout(700);
+  const pd = page.getByRole('dialog', { name: /Gửi xe & lối vào khuôn viên/i });
+  expect((await pd.count()) > 0, 'mở được sổ tay Gửi xe & lối vào');
+  if ((await pd.count()) > 0) {
+    const pt = await pd.innerText();
+    expect(/PKK/.test(pt) && /PKO/.test(pt), 'sổ tay nêu đúng bãi PKK & PKO');
+    expect(/ước tính/i.test(pt), 'sức chứa bãi đỗ ghi rõ là ước tính');
+    expect(!/\b\d{1,3}\.\d{3}\s*(đ|VNĐ)/i.test(pt), 'không bịa giá vé gửi xe');
+    await page.screenshot({ path: `${OUT_DIR}/08-parking-guide.png` });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    expect((await pd.count()) === 0, 'Escape đóng sổ tay Gửi xe');
+  }
+} else {
+  console.log('  SKIP sổ tay Gửi xe (nút ẩn ở kích thước này)');
+}
+
 // --- Department search with unaccented Vietnamese ---
 const searchBtn = page.getByRole('button', { name: /Tra cứu khoa phòng/i });
 await searchBtn.first().click();
@@ -164,29 +193,19 @@ if ((await journeyBtn.count()) > 0) {
   console.log('  SKIP panel Quy trình khám (nút ẩn ở kích thước này)');
 }
 
-// --- Appointment ("phiếu chuẩn bị") honesty check ---
-const bookingBtn = page.getByRole('button', { name: /Đặt lịch khám và Y tế số/i });
+// --- "Sổ tay chuẩn bị đi khám" tĩnh, trung thực ---
+const bookingBtn = page.getByRole('button', { name: /Chuẩn bị đi khám/i });
 if ((await bookingBtn.count()) > 0) {
   await bookingBtn.first().click();
   await page.waitForTimeout(600);
-  const dh = page.getByRole('dialog', { name: /Chuẩn bị đi khám & Tiện ích bệnh nhân/i });
-  expect((await dh.count()) > 0, 'mở được hộp tiện ích bệnh nhân');
+  const dh = page.getByRole('dialog', { name: /Sổ tay chuẩn bị đi khám/i });
+  expect((await dh.count()) > 0, 'mở được Sổ tay chuẩn bị đi khám');
   if ((await dh.count()) > 0) {
     const dText = await dh.innerText();
-    expect(/không phải lịch hẹn đã xác nhận/i.test(dText), 'có disclaimer rõ ràng về phiếu mô phỏng');
-    expect(!/Quét mã tại Kiosk/i.test(dText), 'không còn hứa "quét mã tại Kiosk"');
+    expect(/giấy tờ|Chuẩn bị/i.test(dText), 'sổ tay có hướng dẫn chuẩn bị giấy tờ');
+    expect(!/Quét mã tại Kiosk|VietQR|Bảo Việt|Mã hồ sơ|Số thứ tự dự kiến/i.test(dText), 'không còn phiếu hẹn giả / VietQR / giá tự đặt');
+    expect(!/Tạo phiếu chuẩn bị đi khám/i.test(dText), 'không còn form tạo phiếu giả');
     await page.screenshot({ path: `${OUT_DIR}/05-patient-utilities.png` });
-
-    // Validation: submitting an empty form must surface an inline error, not a fake ticket.
-    const submit = page.getByRole('button', { name: /Tạo phiếu chuẩn bị đi khám/i });
-    if ((await submit.count()) > 0) {
-      await submit.first().click();
-      await page.waitForTimeout(500);
-      const afterSubmit = await dh.innerText();
-      expect(/Vui lòng nhập họ tên/i.test(afterSubmit), 'validate họ tên khi gửi form trống');
-      expect(!/Đã tạo phiếu chuẩn bị đi khám/i.test(afterSubmit), 'không tạo phiếu khi dữ liệu chưa hợp lệ');
-      await page.screenshot({ path: `${OUT_DIR}/06-booking-validation.png` });
-    }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
   }
@@ -197,20 +216,24 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(900);
 const mobileEmergency = page.getByRole('button', { name: /Hướng dẫn cấp cứu/i });
 expect((await mobileEmergency.count()) > 0, 'nút cấp cứu vẫn hiện trên mobile 390px');
-const mobileBooking = page.getByRole('button', { name: /Đặt lịch khám và Y tế số/i });
-expect((await mobileBooking.count()) > 0, 'nút Đặt lịch hiện trên mobile 390px');
+const mobileBooking = page.getByRole('button', { name: /Chuẩn bị đi khám/i });
+expect((await mobileBooking.count()) > 0, 'nút Chuẩn bị đi khám hiện trên mobile 390px');
 const overflow = await page.evaluate(() => {
   const doc = document.documentElement;
   return { scrollW: doc.scrollWidth, clientW: doc.clientWidth };
 });
 expect(overflow.scrollW <= overflow.clientW + 2, `không tràn ngang trên mobile (${overflow.scrollW} <= ${overflow.clientW})`);
-await page.screenshot({ path: `${OUT_DIR}/07-mobile-390.png`, fullPage: false });
+await page.screenshot({
+  path: `${OUT_DIR}/07-mobile-390${useSwiftShader ? '' : '-nowebgl'}.png`,
+  fullPage: false,
+});
 
 const fatalErrors = consoleErrors.filter(
   (e) => !/favicon|Download the React DevTools|WebGL context could not be created|THREE.WebGLRenderer|net::ERR|Failed to load resource/i.test(e),
 );
 expect(fatalErrors.length === 0, `không có lỗi console nghiêm trọng (${fatalErrors.length})`);
 if (fatalErrors.length > 0) console.log(fatalErrors.slice(0, 8).join('\n'));
+expect(aiRequests.length === 0, `không còn gọi API AI (${aiRequests.length} request)`);
 
 await browser.close();
 

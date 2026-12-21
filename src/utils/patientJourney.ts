@@ -54,13 +54,13 @@ export const PATIENT_JOURNEY_STEP_FLOOR_LABELS: Readonly<Record<string, string>>
   TH: 'Tầng 1',
 };
 
-/** Ghi chú BHYT / VNeID / thanh toán mà mọi người bệnh nên đọc trước khi vào khám. */
+/** Ghi chú BHYT / giấy tờ / thanh toán mà mọi người bệnh nên đọc trước khi vào khám. */
 export const PATIENT_JOURNEY_INSURANCE_NOTES: readonly string[] = [
-  'Mang theo CCCD gắn chip hoặc ứng dụng VNeID (Mức 2) và thẻ BHYT / VssID còn hiệu lực.',
-  'Đăng ký khám đúng tuyến tại quầy tiếp đón Nhà A2 để được hưởng đúng mức hưởng BHYT.',
-  'Thanh toán viện phí không dùng tiền mặt bằng VietQR tại quầy hoặc kiosk tự phục vụ.',
-  'Giữ phiếu khám và đơn thuốc để đối chiếu khi nhận thuốc tại Nhà thuốc (TH).',
-  'Cần hỗ trợ khẩn cấp, gọi ngay hotline bệnh viện hoặc tới Khoa Hồi sức cấp cứu (Nhà B4).',
+  'Mang theo CCCD hoặc giấy tờ tùy thân có ảnh; nếu có thẻ BHYT, mang theo thẻ giấy hoặc thẻ điện tử trên VssID.',
+  'Làm thủ tục tại quầy tiếp đón Nhà A2; hỏi nhân viên về quyền lợi BHYT và giấy chuyển tuyến (nếu có).',
+  'Thanh toán viện phí theo hướng dẫn của nhân viên tại quầy thu viện phí.',
+  'Giữ lại hồ sơ khám, đơn thuốc và hóa đơn để đối chiếu khi nhận thuốc tại Nhà thuốc (TH) hoặc tái khám.',
+  'Trường hợp khẩn cấp, gọi ngay 115 hoặc tới Khoa Hồi sức cấp cứu (Nhà B4).',
 ];
 
 /** Ước tính thời gian tiếp đón / dịch vụ tại một khối nhà. */
@@ -118,7 +118,7 @@ export interface PatientJourneyStep {
   cumulativeMinutes: number;
   /** Gợi ý cách đi cho chặng này. */
   travelHint: string;
-  /** Mẹo thực tế tại khối (BHYT, VNeID, thanh toán, nhận thuốc...). */
+  /** Mẹo thực tế tại khối (BHYT, giấy tờ, thanh toán, nhận thuốc...). */
   notes: readonly string[];
   /** true khi bước tham chiếu khối không tồn tại trong sơ đồ 33 khối. */
   skipped: boolean;
@@ -272,16 +272,16 @@ function buildStepNotes(block: HospitalBlock | null): readonly string[] {
   switch (block.id) {
     case 'A2':
       return [
-        'Xuất trình CCCD gắn chip / VNeID hoặc thẻ BHYT (VssID) tại quầy tiếp đón để lấy số thứ tự.',
-        'Kiosk tự phục vụ ở tầng 1 giúp lấy số nhanh nếu quầy đông.',
+        'Xuất trình CCCD hoặc thẻ BHYT (nếu có) tại quầy tiếp đón để được hướng dẫn làm thủ tục.',
+        'Nếu quầy đông hoặc chưa rõ quầy khám, hỏi nhân viên hướng dẫn tại sảnh để được chỉ dẫn.',
       ];
     case 'A6':
       return [
-        'Báo rõ gói khám hoặc bác sĩ chuyên khoa đã đặt lịch để được hướng dẫn vào đúng phòng.',
+        'Nếu đã đăng ký khám theo yêu cầu hoặc chọn bác sĩ, gói tầm soát, hãy báo rõ với nhân viên và mang theo thông tin lịch hẹn (nếu có) để được hướng dẫn vào đúng phòng.',
       ];
     case 'B3':
       return [
-        'Thanh toán viện phí bằng VietQR tại quầy hoặc kiosk để nhận kết quả nhanh hơn.',
+        'Thanh toán viện phí theo hướng dẫn của nhân viên tại quầy thu viện phí.',
         'Một số chụp chiếu cần nhịn ăn / uống theo hướng dẫn của bác sĩ — hỏi trước tại quầy.',
       ];
     case 'TH':

@@ -51,34 +51,32 @@ export interface CombinedEntranceRoute {
   steps: RouteStep[];
   usedLiveOsrm: boolean;
   travelMode: 'driving' | 'bike' | 'foot';
+  /**
+   * Gợi ý gửi xe thực tế theo phương tiện & đích đến (PKK/PKC1/PKC2/PKO), luôn được điền
+   * cho mọi tuyến. Xe máy khách gửi tại PKK ngay bên phải Cổng số 2; ô tô gửi tại PKO phía sau
+   * khu B5–B9 theo trục Đông hoặc trả khách nhanh trước sảnh; nếu đích chính là bãi xe thì
+   * hướng dẫn vào thẳng bãi phù hợp.
+   */
+  parkingGuidance?: string;
 }
 
 /**
- * Internal + immediate frontage road network nodes (in 3D local meters).
- * Carefully routed on wide paved avenues (never cutting through buildings or Hòn non bộ).
+ * Mạng đường nội viện + các điểm tiếp giáp cổng trên mặt tiền (toạ độ local, mét).
+ * Các tuyến được dẫn trên trục đường rộng, không cắt qua footprint khối nhà hay Hòn non bộ.
+ *
+ * Lưu ý giao thông thực tế: Đường Cù Chính Lan là đường hai chiều, một mặt đường liền,
+ * xe đi bên phải theo luật Việt Nam (OSM: highway=secondary, surface=asphalt, lit=yes;
+ * không có tag lanes/oneway/dual_carriageway). Các tuyến tiếp cận ngoài viện được dựng
+ * trong `buildLocalStreetApproachToGate` theo đúng chiều rẽ thực tế.
  */
 export const ROAD_NODES: RoadGraphNode[] = [
-  // === EXTERNAL STREET APPROACH & CURB TURNS ON ĐƯỜNG CÙ CHÍNH LAN ===
-  // Northbound/SW-bound lane (from Cầu Hữu Nghị / Hà Nội, z = 123 — inner hospital-side lane)
-  { id: 'ccl_ne_far', x: -240, z: 123, label: 'Đường Cù Chính Lan (Hướng Hà Nội)' },
-  { id: 'bridge_exit', x: -136, z: 245, label: 'Cầu Hữu Nghị (Vượt Sông Đà)' },
-  { id: 'triangle_ne', x: -130, z: 136, label: 'Ngã ba đảo tam giác Cầu Hữu Nghị' },
-  { id: 'ccl_ne_in', x: -110, z: 123, label: 'Đường Cù Chính Lan (Làn vào bệnh viện)' },
-  { id: 'ccl_g1_from_ne', x: -16, z: 123, label: 'Điểm giảm tốc rẽ phải Cổng số 1' },
-  // SW-coming lane (from Cầu Hòa Bình / Trung tâm TP, z = 136 — outer lane, uses median cut!)
-  { id: 'ccl_sw_far', x: 240, z: 136, label: 'Đường Cù Chính Lan (Hướng Trung tâm TP)' },
-  { id: 'ccl_sw_ntp', x: 124, z: 136, label: 'Ngã ba Đường Nguyễn Tri Phương – Cù Chính Lan' },
-  { id: 'ntp_south', x: 124, z: 20, label: 'Đường Nguyễn Tri Phương (Trường TC Y tế)' },
-  { id: 'ccl_g2_median', x: 86, z: 135, label: 'Điểm mở dải phân cách Cổng số 2' },
-  { id: 'ccl_g2_from_ne', x: 68, z: 123, label: 'Điểm giảm tốc rẽ phải Cổng số 2' },
-  { id: 'ccl_g1_median', x: 6, z: 135, label: 'Điểm mở dải phân cách Cổng số 1' },
-  // Curb flared turn-in aprons
-  { id: 'ccl_g1_curb', x: -5, z: 116, label: 'Cửa ngõ Cổng số 1 (Đường Cù Chính Lan)' },
-  { id: 'ccl_g2_curb', x: 77, z: 116, label: 'Cửa ngõ Cổng số 2 (Đường Cù Chính Lan)' },
-
-  // Đường Trần Hưng Đạo (left / NE flank) -> Rear Ring Road
-  { id: 'thd_south', x: -132, z: -135, label: 'Đường Trần Hưng Đạo (BV Y học Cổ truyền)' },
-  { id: 'thd_mid', x: -126, z: -15, label: 'Đường Trần Hưng Đạo' },
+  // === ĐIỂM TIẾP GIÁP CỔNG (mặt tiền Đường Cù Chính Lan / đường vành đai phía sau) ===
+  // Cổng 1 (x = -5) và Cổng 2 (x = 77) cách nhau 82 m trên cùng mặt tiền Cù Chính Lan.
+  // Đường vào hai cổng là hai cung rẽ liên tục từ phần đường bên phải, xem
+  // `buildLocalStreetApproachToGate`; đường Cù Chính Lan chỉ có một mặt đường cho cả hai chiều.
+  { id: 'ccl_g1_curb', x: -5, z: 116, label: 'Cửa ngõ Cổng số 1 (mặt tiền Đường Cù Chính Lan)' },
+  { id: 'ccl_g2_curb', x: 77, z: 116, label: 'Cửa ngõ Cổng số 2 (mặt tiền Đường Cù Chính Lan)' },
+  // Lối vào Đường vành đai phía sau từ Đường Trần Hưng Đạo – Đường An Dương Vương.
   { id: 'thd_rear_entry', x: -126, z: -101, label: 'Lối rẽ Đường vành đai tang lễ' },
 
   // === GATE THRESHOLDS ===
@@ -311,136 +309,376 @@ export function findInternalRoadPath(
   return path;
 }
 
+/* ============================================================================
+ * HÌNH HỌC TIẾP CẬN NGOÀI VIỆN – ĐƯỜNG CÙ CHÍNH LAN HAI CHIỀU, XE ĐI BÊN PHẢI
+ * ----------------------------------------------------------------------------
+ * Toạ độ local: +X = Tây Nam (về trung tâm TP / Cầu Hòa Bình), −X = Đông Bắc
+ * (về Cầu Hữu Nghị / Hà Nội), −Z = Đông Nam (vào khuôn viên), +Z = Tây Bắc (bờ sông).
+ * Tim Đường Cù Chính Lan (OSM way 223145401) chạy z ≈ 120,2 tại x = −151 → 128,6 tại x = 126.
+ *
+ * Đường hai chiều, một mặt đường liền, không có vạch kẻ chia chiều; xe đi bên phải theo
+ * luật Việt Nam:
+ *  - Xe đi hướng Tây Nam (+X, từ Cầu Hữu Nghị/QL6 về trung tâm TP): đi phần đường bên phải
+ *    phía bờ sông (z ≈ tim đường + 3 m). Bệnh viện nằm BÊN TRÁI → vào cổng bằng cách giảm tốc,
+ *    bật xi nhan trái, nhường xe đi ngược chiều rồi rẽ trái qua làn đường đối diện.
+ *  - Xe đi hướng Đông Bắc (−X, từ Cầu Hòa Bình/trung tâm TP đi Hà Nội): đi phần đường bên phải
+ *    sát phía bệnh viện (z ≈ tim đường − 3 m). Bệnh viện nằm BÊN PHẢI → rẽ phải vào cổng.
+ *  - Từ Nguyễn Tri Phương: rẽ phải ra Cù Chính Lan hướng Hà Nội rồi rẽ phải vào cổng.
+ *  - Từ Trần Hưng Đạo: rẽ trái ra Cù Chính Lan hướng trung tâm (bệnh viện bên trái) rồi
+ *    rẽ trái qua làn đường đối diện vào cổng.
+ *  - Cổng vành đai: đi theo Đường Trần Hưng Đạo → Đường An Dương Vương → Đường vành đai phía sau.
+ * Các cung rẽ là cung tròn bán kính 5–17,5 m nối tiếp phần đường đang đi, không có đoạn
+ * vòng ngược chiều hay điểm quay đầu giả tạo.
+ * ========================================================================== */
+
+/** Phần đường bên phải cho xe đi hướng Tây Nam (+X) – phía bờ sông, từ nút giao phía Tây về trước Cổng 1. */
+const CCL_RIVER_SIDE_SEGMENT: LocalPoint[] = [
+  { x: -140.0, z: 123.2 },
+  { x: -135.0, z: 123.15 },
+  { x: -115.3, z: 122.95 },
+  { x: -80.0, z: 122.7 },
+  { x: -60.0, z: 122.55 },
+  { x: -37.1, z: 122.45 },
+  { x: -25.0, z: 122.9 },
+  { x: -18.0, z: 123.4 },
+  { x: -13.0, z: 124.0 },
+];
+
+/** Cung rẽ trái qua làn đường đối diện vào Cổng số 1 (r = 8 m, tâm (−13; 116)) từ phần đường phía bờ sông. */
+const CCL_RIVER_TURN_TO_GATE1: LocalPoint[] = [
+  { x: -10.93, z: 123.73 },
+  { x: -9.0, z: 122.93 },
+  { x: -7.34, z: 121.66 },
+  { x: -6.07, z: 120.0 },
+  { x: -5.39, z: 118.47 },
+  { x: -5.08, z: 117.11 },
+  { x: -5.0, z: 116.0 },
+  { x: -5.0, z: 105.0 },
+];
+
+/** Tiếp tục trên phần đường phía bờ sông rồi rẽ trái vào Cổng số 2 (r = 10,5 m, tâm (66,5; 117,5)). */
+const CCL_RIVER_TO_GATE2: LocalPoint[] = [
+  { x: 0.0, z: 124.1 },
+  { x: 10.0, z: 124.6 },
+  { x: 19.1, z: 125.1 },
+  { x: 35.0, z: 126.0 },
+  { x: 48.0, z: 126.8 },
+  { x: 56.0, z: 127.35 },
+  { x: 62.0, z: 127.75 },
+  { x: 66.5, z: 128.0 },
+  { x: 68.32, z: 127.84 },
+  { x: 70.94, z: 127.02 },
+  { x: 73.25, z: 125.54 },
+  { x: 75.1, z: 123.52 },
+  { x: 76.37, z: 121.09 },
+  { x: 76.9, z: 118.96 },
+  { x: 77.0, z: 117.5 },
+  { x: 77.0, z: 116.0 },
+  { x: 77.0, z: 105.0 },
+];
+
+/** Từ Cầu Hữu Nghị đi xuống, rẽ phải tại nút giao có đèn vào Cù Chính Lan hướng trung tâm (r = 6 m, tâm (−144,5; 129,5)). */
+const BRIDGE_TO_CCL_RIVER_SIDE: LocalPoint[] = [
+  { x: -146.0, z: 255.0 },
+  { x: -147.0, z: 205.0 },
+  { x: -148.8, z: 170.0 },
+  { x: -150.2, z: 145.0 },
+  { x: -150.5, z: 129.5 },
+  { x: -150.14, z: 127.45 },
+  { x: -149.1, z: 125.64 },
+  { x: -147.5, z: 124.3 },
+  { x: -146.05, z: 123.7 },
+  { x: -144.5, z: 123.5 },
+];
+
+/** Cung rẽ trái từ Trần Hưng Đạo (đi lên) vào Cù Chính Lan hướng trung tâm (r = 6 m, tâm (−144,5; 117,5)). */
+const THD_LEFT_ARC_INTO_CCL: LocalPoint[] = [
+  { x: -150.3, z: 119.05 },
+  { x: -149.7, z: 120.5 },
+  { x: -148.74, z: 121.74 },
+  { x: -147.5, z: 122.7 },
+  { x: -146.05, z: 123.3 },
+  { x: -144.5, z: 123.5 },
+];
+
+/** Trần Hưng Đạo nhánh phía nam (đường hai chiều, OSM way 1300853903) đi lên phía bắc. */
+const THD_FROM_SOUTH_PREFIX: LocalPoint[] = [
+  { x: 74.0, z: -267.0 },
+  { x: 55.7, z: -264.8 },
+  { x: 19.8, z: -254.2 },
+  { x: -11.8, z: -238.8 },
+  { x: -41.2, z: -212.3 },
+  { x: -80.0, z: -169.9 },
+  { x: -117.7, z: -128.6 },
+  { x: -126.9, z: -113.8 },
+];
+
+/** Trần Hưng Đạo đi lên tới nút giao có đèn với Cù Chính Lan, rồi rẽ trái vào phần đường phía bờ sông. */
+const THD_FROM_SOUTH_TO_CCL: LocalPoint[] = [
+  ...THD_FROM_SOUTH_PREFIX,
+  { x: -132.65, z: -103.1 },
+  { x: -137.8, z: -94.0 },
+  { x: -143.45, z: -81.2 },
+  { x: -147.28, z: -63.94 },
+  { x: -150.2, z: -42.0 },
+  { x: -152.86, z: -22.2 },
+  { x: -152.3, z: 0.0 },
+  { x: -151.9, z: 20.0 },
+  { x: -150.59, z: 75.2 },
+  { x: -151.2, z: 100.0 },
+  { x: -151.5, z: 112.0 },
+  { x: -150.5, z: 117.5 },
+  ...THD_LEFT_ARC_INTO_CCL,
+];
+
 /**
- * Build the exact road-lane approach curve on the immediate streets around the hospital
- * so the 3D entrance path obeys real-world traffic lanes & median cuts on Đường Cù Chính Lan!
+ * Trần Hưng Đạo nhánh phía nam rồi rẽ trái vào Đường An Dương Vương để tới Cổng vành đai.
+ * Cung rẽ là đường cong bậc hai tiếp tuyến với cả hai nhánh (bán kính tương đương ≈ 10 m)
+ * để xe lên dốc Trần Hưng Đạo chuyển hướng mượt sang trục vành đai phía sau.
+ */
+const THD_FROM_SOUTH_TO_ADV: LocalPoint[] = [
+  ...THD_FROM_SOUTH_PREFIX,
+  { x: -129.86, z: -108.3 },
+  { x: -130.472, z: -106.824 },
+  { x: -130.63, z: -105.54 },
+  { x: -130.33, z: -104.46 },
+  { x: -129.575, z: -103.575 },
+  { x: -128.365, z: -102.886 },
+  { x: -126.7, z: -102.394 },
+  { x: -124.577, z: -102.098 },
+  { x: -122.0, z: -102.0 },
+  { x: -118.0, z: -101.7 },
+  { x: -112.0, z: -101.4 },
+  { x: -106.0, z: -101.2 },
+  { x: -96.0, z: -101.0 },
+];
+
+/** Cầu Hữu Nghị đi xuống, qua nút giao có đèn rồi đi thẳng vào Trần Hưng Đạo (hướng nam). */
+const BRIDGE_DESCENT_TO_THD: LocalPoint[] = [
+  { x: -146.0, z: 255.0 },
+  { x: -147.0, z: 205.0 },
+  { x: -148.8, z: 170.0 },
+  { x: -150.2, z: 145.0 },
+  { x: -150.9, z: 132.0 },
+  { x: -151.4, z: 122.0 },
+  { x: -151.45, z: 110.0 },
+  { x: -151.2, z: 100.0 },
+];
+
+/** Phần đường bên phải sát phía bệnh viện cho xe đi hướng Đông Bắc (−X) từ phía Cầu Hòa Bình. */
+const CCL_HOSPITAL_SIDE_FROM_SW: LocalPoint[] = [
+  { x: 234.1, z: 137.6 },
+  { x: 183.3, z: 131.1 },
+  { x: 139.3, z: 126.8 },
+  { x: 126.2, z: 125.6 },
+  { x: 112.0, z: 124.7 },
+];
+
+/** Phần đường sát phía bệnh viện đi qua mặt tiền (từ x = 104 về tới trước Cổng 1). */
+const CCL_HOSPITAL_SIDE_TO_WEST: LocalPoint[] = [
+  { x: 104.0, z: 124.1 },
+  { x: 99.0, z: 123.7 },
+  { x: 94.5, z: 123.4 },
+  { x: 84.0, z: 122.8 },
+  { x: 77.0, z: 122.5 },
+  { x: 68.0, z: 122.0 },
+  { x: 56.0, z: 121.4 },
+  { x: 48.0, z: 120.8 },
+  { x: 36.0, z: 119.9 },
+  { x: 24.0, z: 119.3 },
+  { x: 19.0, z: 119.0 },
+  { x: 14.0, z: 118.7 },
+  { x: 11.5, z: 118.55 },
+  { x: 8.5, z: 118.35 },
+];
+
+/** Cung rẽ phải vào Cổng số 1 từ phần đường sát bệnh viện (r = 13,5 m, tâm (8,5; 105)). */
+const CCL_HOSPITAL_TURN_TO_GATE1: LocalPoint[] = [
+  { x: 3.88, z: 117.69 },
+  { x: -0.18, z: 115.34 },
+  { x: -3.19, z: 111.75 },
+  { x: -4.79, z: 107.34 },
+  { x: -5.0, z: 105.0 },
+];
+
+/** Cung rẽ phải vào Cổng số 2 từ phần đường sát bệnh viện (r = 17,5 m, tâm (94,5; 105)). */
+const CCL_HOSPITAL_TURN_TO_GATE2: LocalPoint[] = [
+  { x: 89.97, z: 121.91 },
+  { x: 85.75, z: 120.16 },
+  { x: 82.13, z: 117.37 },
+  { x: 79.34, z: 113.75 },
+  { x: 77.6, z: 109.53 },
+  { x: 77.0, z: 105.0 },
+];
+
+/** Mặt tiền đi thẳng qua trước Cổng 1 và Cổng 2 để ra nút giao phía Tây (dùng cho Cổng vành đai). */
+const CCL_HOSPITAL_SIDE_THROUGH_WEST: LocalPoint[] = [
+  { x: 0.0, z: 118.1 },
+  { x: -11.0, z: 117.6 },
+  { x: -25.0, z: 117.0 },
+  { x: -37.1, z: 116.6 },
+  { x: -60.0, z: 116.55 },
+  { x: -80.0, z: 116.7 },
+  { x: -100.0, z: 116.8 },
+  { x: -115.0, z: 116.9 },
+  { x: -135.0, z: 117.05 },
+  { x: -144.7, z: 117.1 },
+];
+
+/** Cung rẽ phải từ Cù Chính Lan (hướng Hà Nội) xuống Trần Hưng Đạo đi về phía nam (r = 6,5 m, tâm (−144,7; 110,6)). */
+const CCL_RIGHT_ARC_INTO_THD: LocalPoint[] = [
+  { x: -146.92, z: 116.71 },
+  { x: -148.88, z: 115.58 },
+  { x: -150.33, z: 113.85 },
+  { x: -150.98, z: 112.28 },
+  { x: -151.1, z: 111.73 },
+  { x: -151.2, z: 110.6 },
+];
+
+/**
+ * Trần Hưng Đạo đi xuống từ nút giao Cù Chính Lan, rẽ phải bằng cung tròn bán kính 10 m
+ * (tâm (−127,47; −92)) qua ngã ba An Dương Vương rồi vào lối Đường vành đai tới Cổng vành đai.
+ */
+const THD_SOUTHBOUND_FROM_CCL: LocalPoint[] = [
+  { x: -151.3, z: 100.0 },
+  { x: -150.59, z: 75.2 },
+  { x: -151.4, z: 40.0 },
+  { x: -152.3, z: 0.0 },
+  { x: -152.86, z: -22.2 },
+  { x: -150.5, z: -42.0 },
+  { x: -147.28, z: -63.94 },
+  { x: -143.45, z: -81.2 },
+  { x: -137.79, z: -93.97 },
+  { x: -136.605, z: -96.067 },
+  { x: -135.56, z: -97.878 },
+  { x: -134.16, z: -99.431 },
+  { x: -132.47, z: -100.66 },
+  { x: -130.56, z: -101.51 },
+  { x: -128.515, z: -101.945 },
+  { x: -127.47, z: -102.0 },
+  { x: -124.0, z: -101.6 },
+  { x: -118.0, z: -101.3 },
+  { x: -110.0, z: -101.15 },
+  { x: -96.0, z: -101.0 },
+];
+
+/**
+ * Nguyễn Tri Phương (OSM way 590364101) đi lên phía bắc tới ngã ba Cù Chính Lan,
+ * rồi rẽ phải vào phần đường sát bệnh viện (r = 5 m, tâm (123; 120,38)).
+ */
+const NTP_TO_CCL_HOSPITAL_SIDE: LocalPoint[] = [
+  { x: 129.9, z: -92.0 },
+  { x: 130.3, z: -71.3 },
+  { x: 130.65, z: -30.1 },
+  { x: 130.78, z: 17.35 },
+  { x: 129.73, z: 71.22 },
+  { x: 128.8, z: 100.0 },
+  { x: 128.3, z: 112.0 },
+  { x: 128.1, z: 118.0 },
+  { x: 128.0, z: 120.38 },
+  { x: 127.83, z: 121.67 },
+  { x: 127.33, z: 122.88 },
+  { x: 126.54, z: 123.92 },
+  { x: 125.5, z: 124.71 },
+  { x: 124.29, z: 125.21 },
+  { x: 123.0, z: 125.38 },
+];
+
+/**
+ * Dựng đường tiếp cận trong hành lang 3D từ hướng xuất phát tới ngưỡng cổng.
+ *
+ * Đường Cù Chính Lan là đường hai chiều, một mặt đường liền, không có vạch kẻ chia chiều;
+ * xe đi bên phải theo luật Việt Nam. Chi tiết quy ước toạ độ & chiều rẽ: xem khối
+ * `HÌNH HỌC TIẾP CẬN NGOÀI VIỆN` ở đầu tệp. Đường đi bám tim đường thật trên OSM:
+ *  - Cầu Hữu Nghị (x ≈ −146…−151) → nút giao có đèn → Cù Chính Lan;
+ *  - Trần Hưng Đạo nhánh hai chiều (x ≈ −150…−152) → nút giao có đèn;
+ *  - Nguyễn Tri Phương (x ≈ 129…131) → ngã ba Cù Chính Lan;
+ *  - Đường vành đai phía sau đi từ ngã ba Trần Hưng Đạo – An Dương Vương (z ≈ −101…−103).
  */
 export function buildLocalStreetApproachToGate(
   entrySide: ApproachOrigin['entrySide'],
   gateId: GateId,
 ): LocalPoint[] {
-  const gate = HOSPITAL_GATES[gateId];
-
   if (gateId === 'gate_rear') {
-    if (entrySide === 'se_thd') {
-      return [
-        { x: -130, z: -175 },
-        { x: -126, z: -135 },
-        { x: -124, z: -101 },
-        { x: gate.x, z: gate.z },
-      ];
-    }
-    // Coming from Cầu Hữu Nghị / Cù Chính Lan -> down Trần Hưng Đạo -> rear ring road
-    return [
-      { x: -134, z: 240 },
-      { x: -130, z: 142 },
-      { x: -124, z: 95 },
-      { x: -126, z: -15 },
-      { x: -126, z: -101 },
-      { x: gate.x, z: gate.z },
-    ];
-  }
-
-  if (gateId === 'gate1') {
+    if (entrySide === 'se_thd') return [...THD_FROM_SOUTH_TO_ADV];
     if (entrySide === 'ne_bridge') {
-      // Off Cầu Hữu Nghị -> triangular island -> right-hand lane of Cù Chính Lan -> smooth right turn into Gate 1
-      return [
-        { x: -136, z: 255 },
-        { x: -132, z: 170 },
-        { x: -128, z: 132 },
-        { x: -112, z: 122 },
-        { x: -32, z: 122 },
-        { x: -13, z: 120 },
-        { x: -6, z: 114 },
-        { x: gate.x, z: gate.z },
-      ];
-    }
-    if (entrySide === 'se_thd') {
-      // Up Đường Trần Hưng Đạo -> triangular island -> turn left onto Cù Chính Lan -> right into Gate 1
-      return [
-        { x: -130, z: -155 },
-        { x: -126, z: -15 },
-        { x: -124, z: 88 },
-        { x: -124, z: 124 },
-        { x: -108, z: 122 },
-        { x: -32, z: 122 },
-        { x: -13, z: 120 },
-        { x: -6, z: 114 },
-        { x: gate.x, z: gate.z },
-      ];
+      return [...BRIDGE_DESCENT_TO_THD, ...THD_SOUTHBOUND_FROM_CCL.slice(1)];
     }
     if (entrySide === 'sw_ntp') {
-      // Up Đường Nguyễn Tri Phương -> turn right onto Cù Chính Lan (outer lane) -> median opening at Gate 1 -> turn left in
       return [
-        { x: 124, z: -10 },
-        { x: 124, z: 95 },
-        { x: 124, z: 135 },
-        { x: 96, z: 136 },
-        { x: 14, z: 136 },
-        { x: 2, z: 132 },
-        { x: -4, z: 121 },
-        { x: gate.x, z: gate.z },
+        ...NTP_TO_CCL_HOSPITAL_SIDE,
+        { x: 120.0, z: 125.2 },
+        { x: 112.0, z: 124.7 },
+        ...CCL_HOSPITAL_SIDE_TO_WEST,
+        ...CCL_HOSPITAL_SIDE_THROUGH_WEST,
+        ...CCL_RIGHT_ARC_INTO_THD,
+        ...THD_SOUTHBOUND_FROM_CCL,
       ];
     }
-    // sw_ccl: Coming from Cầu Hòa Bình along Cù Chính Lan outer lane -> median cut right in front of Gate 1 -> smooth left turn in!
+    // sw_ccl: đi dọc mặt tiền lên nút giao phía Tây, rẽ phải xuống Trần Hưng Đạo rồi ra An Dương Vương.
     return [
-      { x: 245, z: 136 },
-      { x: 150, z: 136 },
-      { x: 65, z: 136 },
-      { x: 12, z: 136 },
-      { x: 2, z: 132 },
-      { x: -4, z: 121 },
-      { x: gate.x, z: gate.z },
+      ...CCL_HOSPITAL_SIDE_FROM_SW,
+      ...CCL_HOSPITAL_SIDE_TO_WEST,
+      ...CCL_HOSPITAL_SIDE_THROUGH_WEST,
+      ...CCL_RIGHT_ARC_INTO_THD,
+      ...THD_SOUTHBOUND_FROM_CCL,
     ];
   }
 
-  // gate2 (x = 77, z = 105)
+  // Cổng 1 & Cổng 2: xe đi hướng Tây Nam (+X) trên phần đường phía bờ sông, bệnh viện bên trái.
   if (entrySide === 'ne_bridge') {
     return [
-      { x: -136, z: 255 },
-      { x: -132, z: 170 },
-      { x: -128, z: 132 },
-      { x: -112, z: 122 },
-      { x: 48, z: 122 },
-      { x: 69, z: 120 },
-      { x: 76, z: 114 },
-      { x: gate.x, z: gate.z },
+      ...BRIDGE_TO_CCL_RIVER_SIDE,
+      ...CCL_RIVER_SIDE_SEGMENT,
+      ...(gateId === 'gate1' ? CCL_RIVER_TURN_TO_GATE1 : CCL_RIVER_TO_GATE2),
     ];
   }
   if (entrySide === 'se_thd') {
     return [
-      { x: -130, z: -155 },
-      { x: -126, z: -15 },
-      { x: -124, z: 88 },
-      { x: -124, z: 124 },
-      { x: -108, z: 122 },
-      { x: 48, z: 122 },
-      { x: 69, z: 120 },
-      { x: 76, z: 114 },
-      { x: gate.x, z: gate.z },
+      ...THD_FROM_SOUTH_TO_CCL,
+      ...CCL_RIVER_SIDE_SEGMENT,
+      ...(gateId === 'gate1' ? CCL_RIVER_TURN_TO_GATE1 : CCL_RIVER_TO_GATE2),
     ];
   }
+
+  // Cổng 1 & Cổng 2: xe đi hướng Đông Bắc (−X) trên phần đường sát bệnh viện, bệnh viện bên phải.
   if (entrySide === 'sw_ntp') {
+    if (gateId === 'gate1') {
+      return [
+        ...NTP_TO_CCL_HOSPITAL_SIDE,
+        { x: 120.0, z: 125.2 },
+        { x: 112.0, z: 124.7 },
+        ...CCL_HOSPITAL_SIDE_TO_WEST,
+        ...CCL_HOSPITAL_TURN_TO_GATE1,
+      ];
+    }
     return [
-      { x: 124, z: -10 },
-      { x: 124, z: 95 },
-      { x: 124, z: 135 },
-      { x: 96, z: 136 },
-      { x: 84, z: 132 },
-      { x: 78, z: 121 },
-      { x: gate.x, z: gate.z },
+      ...NTP_TO_CCL_HOSPITAL_SIDE,
+      { x: 118.0, z: 125.05 },
+      { x: 110.0, z: 124.55 },
+      { x: 104.0, z: 123.9 },
+      { x: 99.0, z: 123.2 },
+      { x: 94.5, z: 122.5 },
+      ...CCL_HOSPITAL_TURN_TO_GATE2,
     ];
   }
-  // sw_ccl -> Gate 2 via median opening at Gate 2
+  // sw_ccl
+  if (gateId === 'gate1') {
+    return [
+      ...CCL_HOSPITAL_SIDE_FROM_SW,
+      ...CCL_HOSPITAL_SIDE_TO_WEST,
+      ...CCL_HOSPITAL_TURN_TO_GATE1,
+    ];
+  }
   return [
-    { x: 245, z: 136 },
-    { x: 150, z: 136 },
-    { x: 95, z: 136 },
-    { x: 84, z: 132 },
-    { x: 78, z: 121 },
-    { x: gate.x, z: gate.z },
+    ...CCL_HOSPITAL_SIDE_FROM_SW,
+    { x: 104.0, z: 124.1 },
+    { x: 99.0, z: 123.2 },
+    { x: 94.5, z: 122.5 },
+    ...CCL_HOSPITAL_TURN_TO_GATE2,
   ];
 }
+
 
 /**
  * Determine the best entry side on the 3D perimeter for any arbitrary WGS84 origin clicked on the real map.
@@ -468,8 +706,9 @@ function measureNodePathMeters(path: RoadGraphNode[]): number {
  * Ma trận chọn cổng theo phương tiện:
  * - driving: Cổng số 1 (lối ô tô & cấp cứu), riêng khối có preferredGate 'gate_rear'
  *   (Nhà Đại Thể, khu kỹ thuật phía sau) giữ Cổng vành đai.
- * - bike: Cổng số 2 khi khối vốn ưu tiên Cổng số 2 (khối Tây Nam: B5, B13, PKO, PKK…),
- *   còn lại Cổng số 1.
+ * - bike: Cổng số 2 (lối xe máy khách hàng – Nhà để xe PKK) cho mọi khối, kể cả A2/B3/B4/TH…;
+ *   riêng khối có preferredGate 'gate_rear' đi Cổng vành đai. Xe máy vào Cổng số 2 rồi gửi tại
+ *   PKK ngay bên phải cổng (xem `parkingGuidance`), không vào Cổng số 1.
  * - foot: chọn cổng có tuyến nội viện NGẮN NHẤT tới sảnh khối (đo bằng tổng polyline của
  *   findInternalRoadPath); hoà nhau thì ưu tiên Cổng số 1.
  *
@@ -487,7 +726,7 @@ export function resolveGateForBlock(
   }
 
   if (travelMode === 'bike') {
-    return block.preferredGate === 'gate2' ? 'gate2' : 'gate1';
+    return block.preferredGate === 'gate_rear' ? 'gate_rear' : 'gate2';
   }
 
   // foot: so sánh chiều dài tuyến nội viện thực tế từ cửa ngõ từng cổng tới sảnh khối.
@@ -506,9 +745,77 @@ export function resolveGateForBlock(
   return bestGate;
 }
 
+/** Các khối là bãi đỗ xe: đích đến chính là bãi nên hướng dẫn vào thẳng bãi thay vì "gửi rồi đi bộ". */
+const PARKING_BLOCK_IDS = new Set(['PKK', 'PKC1', 'PKC2', 'PKO']);
+
+/**
+ * Gợi ý gửi xe thực tế theo phương tiện & đích đến:
+ * - Xe máy khách tới khối không phải bãi → gửi tại PKK ngay bên phải Cổng số 2 rồi đi bộ vào khối.
+ * - Ô tô tới khối không phải PKO → gửi tại PKO phía sau khu B5–B9 theo trục Đông, hoặc trả khách
+ *   nhanh trước sảnh.
+ * - Đích chính là PKK/PKC1/PKC2/PKO → hướng dẫn vào thẳng bãi phù hợp với phương tiện
+ *   (ô tô tới bãi xe máy được chỉ sang PKO; xe máy tới PKO được chỉ sang PKK).
+ * - Đi bộ → không cần gửi xe.
+ */
+function buildParkingGuidance(params: {
+  travelMode: 'driving' | 'bike' | 'foot';
+  destinationBlockId: string;
+  gateId: GateId;
+}): string {
+  const { travelMode, destinationBlockId, gateId } = params;
+  const isBikeParking =
+    destinationBlockId === 'PKK' ||
+    destinationBlockId === 'PKC1' ||
+    destinationBlockId === 'PKC2';
+  const isParkingDestination = PARKING_BLOCK_IDS.has(destinationBlockId);
+
+  // 1. Đích đến chính là một bãi đỗ xe → nói rõ lối vào thẳng bãi.
+  if (isParkingDestination) {
+    if (destinationBlockId === 'PKO') {
+      if (travelMode === 'driving') {
+        return 'Đích đến là Nhà để xe ô tô (PKO) phía sau khu B5–B9 theo trục Đông — vào thẳng bãi theo biển chỉ dẫn.';
+      }
+      if (travelMode === 'bike') {
+        return 'Đích đến là Nhà để xe ô tô (PKO) phía sau khu B5–B9 theo trục Đông — bãi này dành cho ô tô; nếu bạn đi xe máy, hãy vào thẳng bãi xe máy khách hàng (PKK) ngay bên phải Cổng số 2 rồi đi bộ vào khu vực PKO.';
+      }
+      return 'Đích đến là Nhà để xe ô tô (PKO) phía sau khu B5–B9 theo trục Đông — vào thẳng bãi theo biển chỉ dẫn. Bạn đi bộ nên không cần gửi xe.';
+    }
+    const parkingName =
+      destinationBlockId === 'PKK'
+        ? 'Nhà để xe máy khách hàng (PKK) ngay bên phải Cổng số 2'
+        : destinationBlockId === 'PKC1'
+          ? 'Nhà để xe máy cán bộ, nhân viên (PKC1) sau Nhà B8'
+          : 'Nhà để xe máy cán bộ, nhân viên (PKC2) dọc trục Tây Nam';
+    if (travelMode === 'driving') {
+      return `Bạn đang đi ô tô tới ${parkingName} — bãi này chỉ nhận xe máy; hãy vào thẳng bãi Nhà để xe ô tô (PKO) phía sau khu B5–B9 theo trục Đông, hoặc trả khách nhanh trước sảnh.`;
+    }
+    const staffNote = isBikeParking && destinationBlockId !== 'PKK'
+      ? ' Bãi dành cho cán bộ, nhân viên.'
+      : '';
+    if (travelMode === 'foot') {
+      return `Đích đến là ${parkingName} — vào thẳng bãi theo biển chỉ dẫn.${staffNote} Bạn đi bộ nên không cần gửi xe.`;
+    }
+    return `Đích đến là ${parkingName} — vào thẳng bãi theo hướng dẫn của bảo vệ.${staffNote}`;
+  }
+
+  // 2. Khối không phải bãi xe → gửi xe tại bãi dành cho phương tiện rồi đi bộ/trả khách.
+  const rearAreaNote =
+    gateId === 'gate_rear'
+      ? ' Khu vực Cổng vành đai phía sau chỉ phục vụ tang lễ & kỹ thuật — hỏi bảo vệ tại cổng nếu bạn thuộc diện được vào.'
+      : '';
+  if (travelMode === 'bike') {
+    return `Gửi xe tại Nhà để xe máy khách hàng (PKK) ngay bên phải Cổng số 2, rồi đi bộ vào khối.${rearAreaNote}`;
+  }
+  if (travelMode === 'driving') {
+    return `Gửi xe tại Nhà để xe ô tô (PKO) phía sau khu B5–B9 theo trục Đông, hoặc trả khách nhanh trước sảnh.${rearAreaNote}`;
+  }
+  return `Bạn đi bộ nên không cần gửi xe — đi theo lối đi bộ và biển chỉ dẫn trong khuôn viên tới sảnh khối.${rearAreaNote}`;
+}
+
 /**
  * Build a complete, deterministic map-to-3D entrance route synchronously (works offline and instantaneously).
  * Can optionally be enriched with live OSRM road geometry via `enrichRouteWithOsrm`.
+ * Kết quả luôn kèm `parkingGuidance` theo phương tiện & đích đến.
  */
 export function buildCombinedEntranceRoute(params: {
   origin: {
@@ -547,9 +854,9 @@ export function buildCombinedEntranceRoute(params: {
     internalLocal.push({ x: block.dropOff.x, z: block.dropOff.z });
   }
 
-  // 2. Local 3D external approach along real-world surrounding streets right into the gate curb.
-  // Always uses exact traffic-lane & median-cut geometry inside the 3D corridor so the ribbon
-  // turns smoothly into Cổng số 1 / Cổng số 2 without OSM dual-carriageway U-turn overshoot!
+  // 2. Đường tiếp cận ngoài viện trong hành lang 3D, bám tim đường thật và luật đi bên phải:
+  // đường Cù Chính Lan là đường hai chiều, một mặt đường liền; tuyến đi trên phần đường bên phải
+  // của chiều đang di chuyển rồi rẽ trái (từ phía bờ sông) hoặc rẽ phải (từ phía bệnh viện) vào cổng.
   const localApproachToGate = buildLocalStreetApproachToGate(entrySide, gateId);
   const externalLocalFor3D = localApproachToGate;
 
@@ -617,7 +924,7 @@ export function buildCombinedEntranceRoute(params: {
     Math.ceil(externalDistanceMeters / extMetersPerMin + internalDistanceMeters / intMetersPerMin),
   );
 
-  // 5. Crisp Vietnamese turn-by-turn entrance steps
+  // 5. Hướng dẫn rẽ từng bước theo đúng luật giao thông tay phải trên đường hai chiều thực tế.
   // Phân bổ khoảng cách theo hành trình thực tế: ra tới cổng (external) → qua cổng (gate)
   // → nội viện (internal). Bước 'gate' lấy đúng độ dài cửa ngõ (node ngoài → node trong viện)
   // thay vì hard-code 22 m, bước nội viện cuối nhận toàn bộ phần còn lại, nhờ vậy
@@ -634,62 +941,60 @@ export function buildCombinedEntranceRoute(params: {
 
   const steps: RouteStep[] = [];
   const isRearGate = gateId === 'gate_rear';
-  // Cổng vành đai nằm phía sau, chỉ vào được từ Đường Trần Hưng Đạo → Đường vành đai.
-  // Với mọi hướng tới KHÔNG phải 'se_thd' (đã ở sẵn Trần Hưng Đạo) phải hướng dẫn đi vòng
-  // qua Đường Trần Hưng Đạo / An Dương Vương, không chỉ nói Cù Chính Lan hay đảo tam giác.
-  const rearGateDetourHint =
-    'vòng qua Đường Trần Hưng Đạo – An Dương Vương để vào Đường vành đai phía sau bệnh viện (bỏ qua Cổng số 1 và Cổng số 2)';
+  const originName = params.origin.name;
+  const onRiverSide = entrySide === 'ne_bridge' || entrySide === 'se_thd';
+  // Cù Chính Lan: xe đi bên phải. Từ phía bờ sông (hướng Tây Nam) bệnh viện ở bên trái nên vào cổng
+  // bằng cú rẽ trái qua làn đường đối diện; từ phía bệnh viện (hướng Đông Bắc) bệnh viện ở bên phải
+  // nên vào cổng bằng cú rẽ phải, không cắt làn ngược chiều.
+  const gateLabel =
+    gateId === 'gate1'
+      ? 'Cổng số 1 (lối ô tô & cấp cứu)'
+      : 'Cổng số 2 (lối xe máy khách hàng – Nhà để xe PKK)';
+  const gateTurnInstruction = isRearGate
+    ? 'Rẽ vào Cổng Đường vành đai phía sau (khu Nhà Đại Thể & kỹ thuật), xuất trình với bảo vệ; không chạy tiếp ra mặt tiền'
+    : onRiverSide
+      ? `Giảm tốc, bật xi nhan trái và nhường đường cho xe đi ngược chiều rồi rẽ trái qua làn đường đối diện vào ${gateLabel}`
+      : `Bệnh viện nằm bên phải: giảm tốc, bật xi nhan phải và rẽ phải vào ${gateLabel}`;
 
-  if (isRearGate && entrySide !== 'se_thd') {
-    const fromBridge = entrySide === 'ne_bridge';
-    const fromNtp = entrySide === 'sw_ntp';
-    steps.push({
-      instruction: fromBridge
-        ? `Xuất phát từ ${params.origin.name}, qua Cầu Hữu Nghị – đảo tam giác, đi dọc Đường Cù Chính Lan rồi ${rearGateDetourHint}`
-        : fromNtp
-          ? `Từ Đường Nguyễn Tri Phương rẽ ra Đường Cù Chính Lan, rồi ${rearGateDetourHint}`
-          : `Đi dọc Đường Cù Chính Lan qua mặt tiền bệnh viện rồi ${rearGateDetourHint}`,
-      distanceMeters: externalDistanceMeters,
-      phase: 'external',
-    });
-  } else {
+  let externalInstruction: string;
+  if (isRearGate) {
+    // Cổng vành đai nằm phía sau, chỉ vào được từ Đường Trần Hưng Đạo → Đường An Dương Vương.
+    // Với mọi hướng tới KHÔNG phải 'se_thd' (đã ở sẵn Trần Hưng Đạo) phải hướng dẫn đi vòng
+    // qua Đường Trần Hưng Đạo – An Dương Vương, không chỉ nói Cù Chính Lan.
     if (entrySide === 'ne_bridge') {
-      steps.push({
-        instruction: `Xuất phát từ ${params.origin.name}, đi qua Cầu Hữu Nghị và đảo tam giác nhập làn Đường Cù Chính Lan`,
-        distanceMeters: externalDistanceMeters,
-        phase: 'external',
-      });
-    } else if (entrySide === 'se_thd') {
-      steps.push({
-        instruction: isRearGate
-          ? `Đi dọc Đường Trần Hưng Đạo, rẽ trực tiếp vào Đường vành đai phục vụ tang lễ`
-          : `Đi dọc Đường Trần Hưng Đạo lên đảo tam giác, rẽ trái vào Đường Cù Chính Lan`,
-        distanceMeters: externalDistanceMeters,
-        phase: 'external',
-      });
+      externalInstruction = `Xuất phát từ ${originName}, qua Cầu Hữu Nghị tới nút giao có đèn, tiếp tục đi thẳng vào Đường Trần Hưng Đạo (hướng nam), rồi rẽ phải vào Đường An Dương Vương để vào Đường vành đai phía sau bệnh viện (bỏ qua Cổng số 1 và Cổng số 2)`;
     } else if (entrySide === 'sw_ntp') {
-      steps.push({
-        instruction: `Từ Đường Nguyễn Tri Phương rẽ phải ra Đường Cù Chính Lan, qua điểm mở dải phân cách`,
-        distanceMeters: externalDistanceMeters,
-        phase: 'external',
-      });
+      externalInstruction = `Từ ${originName}, đi dọc Đường Nguyễn Tri Phương ra ngã ba với Đường Cù Chính Lan, rẽ phải vào Đường Cù Chính Lan hướng về Cầu Hữu Nghị, qua mặt tiền bệnh viện rồi vòng qua Đường Trần Hưng Đạo – Đường An Dương Vương để vào Đường vành đai phía sau bệnh viện (bỏ qua Cổng số 1 và Cổng số 2)`;
+    } else if (entrySide === 'se_thd') {
+      externalInstruction = `Từ ${originName}, đi dọc Đường Trần Hưng Đạo (đường hai chiều), rẽ trái vào lối vào Đường vành đai phục vụ tang lễ phía sau bệnh viện (khu Nhà Đại Thể & kỹ thuật)`;
     } else {
-      steps.push({
-        instruction: `Đi dọc Đường Cù Chính Lan hướng Đông Bắc, qua điểm mở dải phân cách trước mặt tiền bệnh viện`,
-        distanceMeters: externalDistanceMeters,
-        phase: 'external',
-      });
+      externalInstruction = `Xuất phát từ ${originName}, đi dọc Đường Cù Chính Lan hướng về Cầu Hữu Nghị, qua mặt tiền bệnh viện rồi rẽ phải vào Đường Trần Hưng Đạo (hướng nam), tiếp tục rẽ phải vào Đường An Dương Vương để vào Đường vành đai phía sau bệnh viện (bỏ qua Cổng số 1 và Cổng số 2)`;
     }
+  } else if (entrySide === 'ne_bridge') {
+    externalInstruction = `Xuất phát từ ${originName}, qua Cầu Hữu Nghị (cầu một chiều) tới nút giao có đèn với Đường Trần Hưng Đạo, rẽ phải vào Đường Cù Chính Lan hướng trung tâm TP và đi phần đường bên phải phía bờ sông — bệnh viện nằm bên trái`;
+  } else if (entrySide === 'se_thd') {
+    externalInstruction = `Từ ${originName}, đi dọc Đường Trần Hưng Đạo (đường hai chiều) lên phía bắc tới nút giao có đèn với Đường Cù Chính Lan, rẽ trái vào Đường Cù Chính Lan hướng trung tâm TP và đi phần đường bên phải phía bờ sông — bệnh viện nằm bên trái`;
+  } else if (entrySide === 'sw_ntp') {
+    externalInstruction = `Từ ${originName}, đi dọc Đường Nguyễn Tri Phương ra ngã ba với Đường Cù Chính Lan, rẽ phải vào Đường Cù Chính Lan hướng về Cầu Hữu Nghị (Hà Nội) và đi phần đường bên phải sát phía bệnh viện — bệnh viện nằm bên phải`;
+  } else {
+    externalInstruction = `Từ ${originName}, đi dọc Đường Cù Chính Lan hướng về Cầu Hữu Nghị (Đông Bắc) và đi phần đường bên phải sát phía bệnh viện — bệnh viện nằm bên phải; qua ngã ba Nguyễn Tri Phương`;
   }
 
   steps.push({
-    instruction: isRearGate
-      ? 'Rẽ vào Cổng Đường vành đai phía sau từ Đường Trần Hưng Đạo (khu Nhà Đại Thể & kỹ thuật), không chạy tiếp ra mặt tiền'
+    instruction: externalInstruction,
+    distanceMeters: externalDistanceMeters,
+    phase: 'external',
+  });
+
+  // Bổ sung mốc nhận diện cho cú rẽ vào cổng chính (vòng xoay Hòn non bộ / PKK) sau khi đã qua cổng.
+  const insideLandmark =
+    isRearGate
+      ? ''
       : gateId === 'gate1'
-        ? entrySide === 'ne_bridge' || entrySide === 'se_thd'
-          ? 'Rẽ phải chuẩn làn vào Cổng số 1 (Lối ô tô & Cấp cứu), đi thẳng tới vòng xuyến Hòn non bộ'
-          : 'Rẽ trái qua điểm mở dải phân cách vào Cổng số 1 (Lối ô tô & Cấp cứu), tiến vào Hòn non bộ'
-        : 'Chuyển làn rẽ vào Cổng số 2 (Lối xe máy khách hàng, cạnh nhà gửi xe PKK)',
+        ? '; đi thẳng tới vòng xuyến Hòn non bộ'
+        : '; Nhà để xe PKK nằm ngay bên phải sau cổng';
+  steps.push({
+    instruction: `${gateTurnInstruction}${insideLandmark}`,
     distanceMeters: gateApronMeters,
     phase: 'gate',
   });
@@ -735,6 +1040,11 @@ export function buildCombinedEntranceRoute(params: {
     steps,
     usedLiveOsrm,
     travelMode,
+    parkingGuidance: buildParkingGuidance({
+      travelMode,
+      destinationBlockId: block.id,
+      gateId,
+    }),
   };
 }
 

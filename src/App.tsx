@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
   Camera,
+  Car,
   ChevronDown,
   ChevronUp,
   CloudSun,
@@ -66,6 +67,7 @@ import {
 } from './components/DigitalHealthModal';
 import { EmergencyCard } from './components/EmergencyCard';
 import { PatientJourneyPanel } from './components/PatientJourneyPanel';
+import { ParkingGuideModal } from './components/ParkingGuideModal';
 import { WebGLEnableModal } from './components/WebGLEnableModal';
 import { isWebGLAvailable } from './utils/webgl';
 
@@ -114,6 +116,7 @@ export default function App() {
   const [patientJourneyOpen, setPatientJourneyOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [parkingOpen, setParkingOpen] = useState(false);
   // WebGL popup: opens automatically on load when the browser cannot create a
   // WebGL context, and again if an existing context is lost mid-session.
   const [webglBlocked, setWebglBlocked] = useState(false);
@@ -156,6 +159,7 @@ export default function App() {
     patientJourneyOpen ||
     emergencyOpen ||
     mobileMenuOpen ||
+    parkingOpen ||
     webglPopupOpen;
 
   // Apply Tailwind v4 `.dark` class on <html>
@@ -624,6 +628,15 @@ export default function App() {
               </button>
               <button
                 type="button"
+                aria-label="Gửi xe và lối vào khuôn viên"
+                onClick={() => setParkingOpen(true)}
+                className="hb-navlink hidden sm:inline-flex"
+              >
+                <Car className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                Gửi xe
+              </button>
+              <button
+                type="button"
                 aria-label="Hồ sơ bệnh viện"
                 onClick={() => handleOpenInfoModal('overview')}
                 className="hb-navlink"
@@ -713,6 +726,11 @@ export default function App() {
                   label: 'Đường vào bệnh viện',
                   Icon: Navigation,
                   run: () => setRoutePanelOpen(true),
+                },
+                {
+                  label: 'Gửi xe & lối vào',
+                  Icon: Car,
+                  run: () => setParkingOpen(true),
                 },
                 {
                   label: 'Hồ sơ bệnh viện 2026',
@@ -1012,6 +1030,12 @@ export default function App() {
       <EmergencyCard
         open={emergencyOpen}
         onClose={() => setEmergencyOpen(false)}
+        onRouteToBlock={handleRouteToBlock}
+      />
+
+      <ParkingGuideModal
+        open={parkingOpen}
+        onClose={() => setParkingOpen(false)}
         onRouteToBlock={handleRouteToBlock}
       />
 

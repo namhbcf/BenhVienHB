@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+﻿import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEST_FILES = [
   'src/utils/campus.test.ts',
   'src/utils/hospitalSearch.test.ts',
-  'src/utils/appointment.test.ts',
+  'src/data/parkingData.test.ts',
   'src/utils/emergency.test.ts',
   'src/utils/patientJourney.test.ts',
   'src/utils/operatingHours.test.ts',

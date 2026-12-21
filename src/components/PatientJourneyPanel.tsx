@@ -483,7 +483,7 @@ export function PatientJourneyPanel({
               className="hb-btn hb-btn-primary min-h-12 flex-1 gap-2 px-4 py-3 text-[15px] font-bold"
             >
               <CalendarCheck2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              Đặt lịch khám trực tuyến
+              Xem sổ tay chuẩn bị đi khám
             </button>
             <a
               href={hotlineHref}

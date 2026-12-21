@@ -31,15 +31,9 @@ import {
 import {
   GUIDED_3D_TOUR_STOPS,
   HOSPITAL_HISTORY_MILESTONES,
-  HOSPITAL_YOUTUBE_VIDEOS,
   PATIENT_CHECKUP_STEPS,
-  getVideoById,
-  getVideosForBlock,
 } from '../data/youtubeVideos';
 import {
-  CENTRAL_HOSPITAL_PARTNERS,
-  DIGITAL_HEALTH_SYSTEMS,
-  ECOSYSTEM_PARTNERS,
   getWeatherEffectLabel,
   mapWeatherCodeTo3DEffect,
 } from '../data/partnersData';
@@ -177,24 +171,15 @@ test('department search finds clinical blocks across Vietnamese floor specialtie
   assert.ok(ent.some((b) => b.id === 'B6'));
 });
 
-test('official YouTube video library, guided tour stops, and checkup flow map cleanly to 3D blocks', () => {
-  assert.ok(HOSPITAL_YOUTUBE_VIDEOS.length >= 20);
-  const seen = new Set<string>();
-  for (const v of HOSPITAL_YOUTUBE_VIDEOS) {
-    assert.match(v.id, /^[a-zA-Z0-9_-]{11}$/, `Invalid YouTube ID: ${v.id}`);
-    assert.ok(!seen.has(v.id), `Duplicate YouTube ID: ${v.id}`);
-    seen.add(v.id);
-    if (v.blockId) {
-      assert.ok(getBlockById(v.blockId), `Video ${v.id} references unknown block ${v.blockId}`);
-    }
-  }
-  assert.ok(getVideosForBlock('B3').length >= 3);
-  assert.ok(getVideosForBlock('B8').length >= 2);
-  assert.ok(getVideosForBlock('A2').length >= 3);
-
+test('guided tour stops, checkup flow and history milestones map cleanly to 3D blocks', () => {
+  // Catalog video YouTube đã được gỡ (dữ liệu chết); chỉ còn 6 điểm dừng tour dạng lời dẫn chữ.
   assert.equal(GUIDED_3D_TOUR_STOPS.length, 6);
+  const seenStopIds = new Set<string>();
   for (const stop of GUIDED_3D_TOUR_STOPS) {
-    assert.ok(getVideoById(stop.videoId), `Tour stop ${stop.id} references missing video ${stop.videoId}`);
+    assert.ok(!seenStopIds.has(stop.id), `Duplicate tour stop id: ${stop.id}`);
+    seenStopIds.add(stop.id);
+    assert.ok(stop.title.length > 0 && stop.description.length > 0 && stop.highlightFact.length > 0);
+    assert.equal('videoId' in stop, false, `Tour stop ${stop.id} không còn gắn videoId chết`);
     if (stop.blockId) {
       assert.ok(getBlockById(stop.blockId), `Tour stop ${stop.id} references unknown block ${stop.blockId}`);
     }
@@ -207,28 +192,15 @@ test('official YouTube video library, guided tour stops, and checkup flow map cl
   }
 });
 
-test('3rd/4th/5th-party partners, digital health systems, and Open-Meteo 3D weather mapping are valid', () => {
-  assert.ok(CENTRAL_HOSPITAL_PARTNERS.length >= 6);
-  for (const partner of CENTRAL_HOSPITAL_PARTNERS) {
-    assert.ok(partner.linkedBlockIds.length >= 1);
-    for (const blockId of partner.linkedBlockIds) {
-      assert.ok(getBlockById(blockId), `Partner ${partner.id} references unknown block ${blockId}`);
-    }
-  }
-
-  assert.ok(DIGITAL_HEALTH_SYSTEMS.length >= 5);
-  for (const sys of DIGITAL_HEALTH_SYSTEMS) {
-    if (sys.linkedBlockId) {
-      assert.ok(getBlockById(sys.linkedBlockId), `System ${sys.id} references unknown block ${sys.linkedBlockId}`);
-    }
-  }
-
-  assert.ok(ECOSYSTEM_PARTNERS.length >= 4);
-
+test('Open-Meteo 3D weather mapping is valid', () => {
   assert.equal(mapWeatherCodeTo3DEffect(0), 'clear');
   assert.equal(mapWeatherCodeTo3DEffect(3), 'cloudy');
   assert.equal(mapWeatherCodeTo3DEffect(45), 'mist');
   assert.equal(mapWeatherCodeTo3DEffect(61), 'rain');
+  assert.equal(mapWeatherCodeTo3DEffect(65), 'heavyRain');
+  assert.equal(mapWeatherCodeTo3DEffect(95), 'thunderstorm');
+  assert.equal(mapWeatherCodeTo3DEffect(75), 'snow');
   assert.equal(mapWeatherCodeTo3DEffect(undefined), 'clear');
   assert.ok(getWeatherEffectLabel('rain').length > 0);
+  assert.equal(getWeatherEffectLabel('rain', 65), 'Mưa lớn Hòa Bình');
 });

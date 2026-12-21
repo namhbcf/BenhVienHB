@@ -56,6 +56,30 @@ test('diagnostics, offices and service blocks get distinct schedules', () => {
   assert.match(xlnt.schedule, /không tiếp đón/);
 });
 
+test('bãi giữ xe dùng câu trung tính, không bịa khung giờ 06:30–19:00', () => {
+  for (const id of ['PKK', 'PKC1', 'PKC2', 'PKO']) {
+    assert.ok(getBlockById(id), `unknown parking block ${id}`);
+    const info = getBlockOperatingInfo(id);
+    assert.equal(info.mode, 'service_hours', `${id} phải thuộc nhóm giờ phục vụ`);
+    assert.equal(info.schedule, 'Theo giờ phục vụ · hỏi bảo vệ tại cổng');
+    assert.equal(info.open24h, false);
+    assert.ok(!/06:30|19:00/.test(info.schedule));
+  }
+
+  // Không khối nào trong 33 khối còn hứa khung giờ dịch vụ chưa được xác minh.
+  for (const block of HOSPITAL_BLOCKS) {
+    const info = getBlockOperatingInfo(block.id);
+    assert.ok(
+      !/06:30|19:00/.test(info.schedule),
+      `${block.id} còn khung giờ dịch vụ chưa xác minh: "${info.schedule}"`,
+    );
+  }
+
+  const th = getBlockOperatingInfo('TH');
+  assert.equal(th.schedule, 'Theo giờ phục vụ · hỏi nhân viên tại khối');
+  assert.equal(th.open24h, false);
+});
+
 test('unknown block ids degrade gracefully instead of throwing', () => {
   const info = getBlockOperatingInfo('KHONG-TON-TAI');
   assert.equal(info.mode, 'office_hours');

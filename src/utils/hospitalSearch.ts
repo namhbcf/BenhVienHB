@@ -100,6 +100,8 @@ export function buildDepartmentDirectory(): DepartmentEntry[] {
 
   const push = (entry: DepartmentEntry | null) => {
     if (!entry) return;
+    // Một khoa có thể trải nhiều tầng trong cùng một khối (vd. VLTL–PHCN ở B5 T1–T2):
+    // gộp theo tên + khối, giữ nhãn tầng đầu tiên đã có (thường là từ DEPARTMENT_BLOCK_MAP).
     const key = normalizeVietnamese(`${entry.name}|${entry.blockId}`);
     if (seen.has(key)) return;
     seen.add(key);

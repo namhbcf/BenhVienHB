@@ -1,32 +1,55 @@
 /**
- * Kiểm thử tính toàn vẹn nội dung giữa dữ liệu giới thiệu (video, tour 3D, nhãn thời tiết) và nguồn chuẩn `src/data/hospitalData.ts`.
+ * Kiểm thử tính toàn vẹn nội dung của Sổ tay chỉ dẫn 3D — Bệnh viện Đa khoa Hòa Bình.
+ *
+ * Phạm vi:
+ * 1. Tour tham quan 3D (GUIDED_3D_TOUR_STOPS) ↔ nguồn chuẩn `src/data/hospitalData.ts`
+ *    (camera preset, mã khối, tầng/khoa trong floorDetails).
+ * 2. Quy trình khám 4 bước & mốc lịch sử: thông tin trung thực, không còn nội dung
+ *    chưa xác minh (thanh toán QR, kiosk, "hàng nghìn kỹ thuật"...).
+ * 3. Dữ liệu chết đã dọn: không còn catalog video YouTube / đối tác / y tế số.
+ * 4. Hướng dẫn tĩnh trong các tệp nguồn: không còn VietQR, bảng giá tự đặt, mã phiếu giả,
+ *    đối tác chưa kiểm chứng; nút cấp cứu gọi 115.
+ * 5. partnersData.ts: ánh xạ thời tiết WMO → hiệu ứng 3D và nhãn tiếng Việt.
  *
  * Chạy: node --import tsx --test src/data/contentIntegrity.test.ts (hoặc `npm test`).
  * Không gọi mạng.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   CAMERA_PRESETS,
   DEPARTMENT_BLOCK_MAP,
   HOSPITAL_BLOCKS,
   HOSPITAL_GATES,
+  getBlockById,
   type HospitalBlock,
 } from './hospitalData';
+import * as youtubeVideosModule from './youtubeVideos';
 import {
   GUIDED_3D_TOUR_STOPS,
-  HOSPITAL_YOUTUBE_VIDEOS,
+  HOSPITAL_HISTORY_MILESTONES,
+  PATIENT_CHECKUP_STEPS,
   type GuidedTourStop,
-  type HospitalYouTubeVideo,
 } from './youtubeVideos';
+import * as partnersModule from './partnersData';
 import {
   getWeatherEffectLabel,
   mapWeatherCodeTo3DEffect,
   type Weather3DEffect,
 } from './partnersData';
+import {
+  PATIENT_JOURNEY_INSURANCE_NOTES,
+  buildPatientJourney,
+} from '../utils/patientJourney';
+import { getBlockOperatingInfo } from '../utils/operatingHours';
+
+function readSource(relativeToTestDir: string): string {
+  return readFileSync(new URL(relativeToTestDir, import.meta.url), 'utf8');
+}
 
 // ============================================================================
-// Tiện ích dùng chung cho các heuristic kiểm tra nội dung
+// Tiện ích dùng chung cho các heuristic kiểm tra nội dung tour
 // ============================================================================
 
 const BLOCK_BY_ID = new Map<string, HospitalBlock>(HOSPITAL_BLOCKS.map((b) => [b.id, b]));
@@ -85,7 +108,7 @@ function findFloorMentions(text: string): FloorMention[] {
 
 /**
  * Gán một lần nhắc "Tầng N" cho khối nhà được nhắc ngay cạnh nó (trong bán kính 30 ký tự).
- * Nếu không có mã khối nào ở gần (ví dụ tour đang mô tả chính khối của nó), dùng blockId của video/tour.
+ * Nếu không có mã khối nào ở gần (ví dụ tour đang mô tả chính khối của nó), dùng blockId của tour.
  */
 const FLOOR_ATTRIBUTION_WINDOW_CHARS = 30;
 
@@ -105,10 +128,6 @@ function attributeFloorMention(
   return nearest?.code ?? fallbackBlockId;
 }
 
-function videoText(video: HospitalYouTubeVideo): string {
-  return [video.title, video.shortTitle, video.summary].join('. ');
-}
-
 function tourText(stop: GuidedTourStop): string {
   return [stop.title, stop.subtitle, stop.description].join('. ');
 }
@@ -120,12 +139,6 @@ function floorSegment(text: string, floor: number): string {
   const rest = text.slice(match.index);
   const next = /Tầng\s+\d/.exec(rest.slice(1));
   return next ? rest.slice(0, next.index + 1) : rest;
-}
-
-function videoById(id: string): HospitalYouTubeVideo {
-  const video = HOSPITAL_YOUTUBE_VIDEOS.find((v) => v.id === id);
-  assert.ok(video, `Không tìm thấy video ${id}`);
-  return video;
 }
 
 function tourById(id: string): GuidedTourStop {
@@ -149,36 +162,28 @@ function floorDepartmentsText(block: HospitalBlock, floor?: number): string {
 }
 
 // ============================================================================
-// 1. Camera preset & mã khối của video / tour
+// 1. Camera preset & mã khối của 6 điểm dừng tour
 // ============================================================================
 
-test('mọi cameraPreset của video và tour đều tồn tại trong CAMERA_PRESETS', () => {
+test('mọi cameraPreset và blockId của tour đều tồn tại trong hospitalData', () => {
   const presetIds = new Set(CAMERA_PRESETS.map((p) => p.id));
 
   const invalid: string[] = [];
-  for (const video of HOSPITAL_YOUTUBE_VIDEOS) {
-    if (video.cameraPreset !== undefined && !presetIds.has(video.cameraPreset)) {
-      invalid.push(`video ${video.id} (${video.shortTitle}) → "${video.cameraPreset}"`);
-    }
-  }
   for (const stop of GUIDED_3D_TOUR_STOPS) {
     if (stop.cameraPreset !== undefined && !presetIds.has(stop.cameraPreset)) {
       invalid.push(`tour ${stop.id} → "${stop.cameraPreset}"`);
     }
+    if (stop.blockId !== undefined && !VALID_BLOCK_IDS.has(stop.blockId)) {
+      invalid.push(`tour ${stop.id} → blockId "${stop.blockId}"`);
+    }
   }
-  assert.deepEqual(invalid, [], `Camera preset không tồn tại trong hospitalData.CAMERA_PRESETS: ${invalid.join('; ')}`);
+  assert.deepEqual(invalid, [], `Tour tham chiếu dữ liệu không tồn tại: ${invalid.join('; ')}`);
 
-  // Mã cũ 'b3b8b6' không còn tồn tại trong CAMERA_PRESETS và không được dùng ở bất kỳ video/tour nào.
+  // Mã cũ 'b3b8b6' không còn tồn tại trong CAMERA_PRESETS và không được dùng ở bất kỳ điểm dừng nào.
   assert.equal(presetIds.has('b3b8b6'), false);
-  assert.equal(HOSPITAL_YOUTUBE_VIDEOS.some((v) => v.cameraPreset === 'b3b8b6'), false);
   assert.equal(GUIDED_3D_TOUR_STOPS.some((s) => s.cameraPreset === 'b3b8b6'), false);
 
-  // Toàn bộ 10 video và 3 điểm dừng tour từng dùng mã sai đều đã trỏ về 'cluster_b3_b8_b6'.
-  assert.equal(
-    HOSPITAL_YOUTUBE_VIDEOS.filter((v) => v.cameraPreset === 'cluster_b3_b8_b6').length,
-    10,
-    'Phải có đúng 10 video dùng cameraPreset cluster_b3_b8_b6',
-  );
+  // 3 điểm dừng cụm B3–B8–B6 dùng đúng preset 'cluster_b3_b8_b6'.
   assert.equal(
     GUIDED_3D_TOUR_STOPS.filter((s) => s.cameraPreset === 'cluster_b3_b8_b6').length,
     3,
@@ -189,26 +194,9 @@ test('mọi cameraPreset của video và tour đều tồn tại trong CAMERA_PR
     ['tour-b3', 'tour-b8', 'tour-b6'],
   );
   assert.ok(presetIds.has('cluster_b3_b8_b6'));
-});
 
-test('mọi blockId của video/tour tồn tại trong HOSPITAL_BLOCKS (kể cả tour không gắn khối)', () => {
-  for (const video of HOSPITAL_YOUTUBE_VIDEOS) {
-    if (video.blockId !== undefined) {
-      assert.ok(
-        VALID_BLOCK_IDS.has(video.blockId),
-        `Video ${video.id} (${video.shortTitle}) gắn blockId không tồn tại: "${video.blockId}"`,
-      );
-    }
-  }
-  for (const stop of GUIDED_3D_TOUR_STOPS) {
-    if (stop.blockId !== undefined) {
-      assert.ok(
-        VALID_BLOCK_IDS.has(stop.blockId),
-        `Tour ${stop.id} gắn blockId không tồn tại: "${stop.blockId}"`,
-      );
-    }
-  }
   // Tour toàn cảnh không gắn khối nào; các tour còn lại đều gắn khối hợp lệ.
+  assert.equal(GUIDED_3D_TOUR_STOPS.length, 6);
   assert.equal(tourById('tour-overview').blockId, undefined);
   assert.equal(tourById('tour-b3').blockId, 'B3');
   assert.equal(tourById('tour-b8').blockId, 'B8');
@@ -217,75 +205,47 @@ test('mọi blockId của video/tour tồn tại trong HOSPITAL_BLOCKS (kể c�
 });
 
 // ============================================================================
-// 2. Heuristic: "Tầng N" trong mô tả video/tour phải khớp floorDetails của khối
+// 2. Heuristic: "Tầng N" trong lời dẫn tour phải khớp floorDetails của khối
 // ============================================================================
 
-test('mọi cụm "Tầng N" trong mô tả video/tour đều khớp floorDetails của khối được nhắc', () => {
+test('mọi cụm "Tầng N" trong lời dẫn tour đều khớp floorDetails của khối được nhắc', () => {
   const problems: string[] = [];
   let checkedMentions = 0;
 
-  const checkItem = (
-    label: string,
-    text: string,
-    fallbackBlockId: string | undefined,
-  ): void => {
+  for (const stop of GUIDED_3D_TOUR_STOPS) {
+    const text = tourText(stop);
     const hits = findBlockCodeHits(text);
     for (const mention of findFloorMentions(text)) {
       checkedMentions += 1;
-      const blockId = attributeFloorMention(hits, mention, fallbackBlockId);
+      const blockId = attributeFloorMention(hits, mention, stop.blockId);
       if (!blockId) {
-        problems.push(`${label}: nhắc "${mention.raw}" nhưng không xác định được khối`);
+        problems.push(`tour ${stop.id}: nhắc "${mention.raw}" nhưng không xác định được khối`);
         continue;
       }
       const block = BLOCK_BY_ID.get(blockId);
       if (!block) {
-        problems.push(`${label}: nhắc "${mention.raw}" gắn với khối không tồn tại "${blockId}"`);
+        problems.push(`tour ${stop.id}: nhắc "${mention.raw}" gắn với khối không tồn tại "${blockId}"`);
         continue;
       }
       const floors = block.floorDetails.map((f) => f.floor).sort((a, b) => a - b);
       if (!floors.includes(mention.floor)) {
         problems.push(
-          `${label}: nhắc "${mention.raw}" tại khối ${block.code}, nhưng floorDetails chỉ có tầng [${floors.join(', ')}]`,
+          `tour ${stop.id}: nhắc "${mention.raw}" tại khối ${block.code}, nhưng floorDetails chỉ có tầng [${floors.join(', ')}]`,
         );
       }
     }
-  };
-
-  for (const video of HOSPITAL_YOUTUBE_VIDEOS) {
-    checkItem(`video ${video.id} (${video.shortTitle})`, videoText(video), video.blockId);
-  }
-  for (const stop of GUIDED_3D_TOUR_STOPS) {
-    checkItem(`tour ${stop.id}`, tourText(stop), stop.blockId);
   }
 
-  assert.deepEqual(problems, [], `Mô tả nhắc tầng không khớp dữ liệu chuẩn:\n- ${problems.join('\n- ')}`);
-  // Chống test "rỗng": heuristic phải thực sự quét được nhiều lần nhắc tầng.
-  assert.ok(checkedMentions >= 12, `Heuristic chỉ quét được ${checkedMentions} lần nhắc tầng — hãy kiểm tra lại regex`);
+  assert.deepEqual(problems, [], `Lời dẫn nhắc tầng không khớp dữ liệu chuẩn:\n- ${problems.join('\n- ')}`);
+  // Chống test "rỗng": heuristic phải thực sự quét được các lần nhắc tầng (tour-b3: 4, tour-b8: 5, tour-b7b5: 2).
+  assert.ok(checkedMentions >= 10, `Heuristic chỉ quét được ${checkedMentions} lần nhắc tầng — hãy kiểm tra lại regex`);
 });
 
 // ============================================================================
 // 3. Các mâu thuẫn nội dung cụ thể đã được sửa (đối chiếu floorDetails + DEPARTMENT_BLOCK_MAP)
 // ============================================================================
 
-test('Khoa Nội tiết: video thuộc Nhà B7 Tầng 5 (không còn gắn nhầm B9)', () => {
-  const video = videoById('8h-6E1DAeb8');
-  const text = videoText(video);
-
-  // Nguồn chuẩn: bản đồ khoa → khối và floorDetails của B7.
-  assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Nội tiết'], { blockId: 'B7', floorLabel: 'Tầng 5' });
-  assert.ok(floorDepartmentsText(blockById('B7'), 5).includes('Khoa Nội tiết'));
-  assert.equal(floorDepartmentsText(blockById('B9')).includes('Nội tiết'), false);
-
-  assert.equal(video.blockId, 'B7');
-  assert.equal(video.cameraPreset, 'overview');
-  assert.match(text, /Nội tiết/);
-  assert.match(text, /Tầng 5 Nhà B7/);
-  assert.doesNotMatch(text, /Nhà B9|\bB9\b/);
-  assert.ok(!getVideosForBlockSafe('B9').includes(video.id));
-  assert.ok(getVideosForBlockSafe('B7').includes(video.id));
-});
-
-test('Y học cổ truyền: tour-b7b5 chỉ đúng Nhà B13 (không còn "B7–B9")', () => {
+test('Y học cổ truyền: tour-b7b5 chỉ đúng Nhà B13 (không còn "B7–B9"); Nội tim mạch ở Tầng 4 Nhà B7', () => {
   const stop = tourById('tour-b7b5');
   const text = tourText(stop);
 
@@ -304,61 +264,16 @@ test('Y học cổ truyền: tour-b7b5 chỉ đúng Nhà B13 (không còn "B7–
   for (const code of ['B7', 'B9', 'B5']) {
     assert.ok(findBlockCodeHits(text).some((h) => h.code === code), `tour-b7b5 phải còn nhắc ${code}`);
   }
-});
 
-test('Phòng Quản lý chất lượng: Nhà A1 Tầng 2; Phòng Hành chính quản trị: Nhà B12 Tầng 2', () => {
-  // --- Quản lý chất lượng (A1 Tầng 2) ---
-  const qualityMap = DEPARTMENT_BLOCK_MAP['Phòng Quản lý chất lượng'];
-  assert.deepEqual(qualityMap, { blockId: 'A1', floorLabel: 'Tầng 2' });
-  const a1 = blockById('A1');
-  assert.ok(floorDepartmentsText(a1, 2).includes('Phòng Quản lý chất lượng'));
-  assert.equal(floorDepartmentsText(a1, 3).includes('Phòng Quản lý chất lượng'), false);
-
-  const qualityVideo = videoById('Fc7cj0hyQeo');
-  assert.equal(qualityVideo.blockId, 'A1');
-  assert.match(videoText(qualityVideo), /Tầng 2 Nhà A1/);
-  assert.doesNotMatch(videoText(qualityVideo), /Tầng 3 Nhà A1/);
-  assert.equal(qualityVideo.cameraPreset, 'gate2');
-
-  // --- Hành chính quản trị (B12 Tầng 2) ---
-  const adminMap = DEPARTMENT_BLOCK_MAP['Phòng Hành chính quản trị'];
-  assert.deepEqual(adminMap, { blockId: 'B12', floorLabel: 'Tầng 2' });
-  const b12 = blockById('B12');
-  assert.ok(floorDepartmentsText(b12, 2).includes('Phòng Hành chính quản trị'));
-  assert.equal(/Hành chính quản trị/i.test(floorDepartmentsText(a1)), false);
-
-  const adminVideo = videoById('ALfqL7KbKOc');
-  const adminText = videoText(adminVideo);
-  assert.equal(adminVideo.blockId, 'B12');
-  assert.equal(adminVideo.cameraPreset, 'overview');
-  assert.match(adminText, /Hành chính [Qq]uản trị/);
-  assert.match(adminText, /Tầng 2 Nhà B12/);
-  assert.doesNotMatch(adminText, /Nhà A1|\bA1\b/);
-  assert.ok(!getVideosForBlockSafe('A1').includes(adminVideo.id));
-  assert.ok(getVideosForBlockSafe('B12').includes(adminVideo.id));
-});
-
-test('Nội soi phế quản: thuộc Khoa Nội hô hấp – Lao, Nhà B9 Tầng 6 (không còn gắn B3)', () => {
-  const video = videoById('4iV2eeGhj60');
-  const text = videoText(video);
-
-  assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Nội hô hấp – Lao'], {
-    blockId: 'B9',
-    floorLabel: 'Tầng 6',
+  // Khoa Nội tim mạch chỉ nằm ở Tầng 4 Nhà B7 (không phải Tầng 3–4).
+  assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Nội tim mạch'], {
+    blockId: 'B7',
+    floorLabel: 'Tầng 4',
   });
-  const b9 = blockById('B9');
-  assert.ok(floorDepartmentsText(b9, 6).includes('Khoa Nội hô hấp – Lao'));
-  assert.match(floorDepartmentsText(b9, 6), /Nội soi phế quản/);
-  assert.equal(/Nội soi phế quản/.test(floorDepartmentsText(blockById('B3'))), false);
-
-  assert.equal(video.blockId, 'B9');
-  assert.equal(video.cameraPreset, 'cluster_b3_b8_b6');
-  assert.match(text, /Nội soi phế quản/);
-  assert.match(text, /Nội hô hấp – Lao/);
-  assert.match(text, /Tầng 6 Nhà B9/);
-  assert.doesNotMatch(text, /Nhà B3|\bB3\b/);
-  assert.ok(!getVideosForBlockSafe('B3').includes(video.id));
-  assert.ok(getVideosForBlockSafe('B9').includes(video.id));
+  const b7 = blockById('B7');
+  assert.ok(floorDepartmentsText(b7, 4).includes('Khoa Nội tim mạch'));
+  assert.equal(/Nội tim mạch/.test(floorDepartmentsText(b7, 3)), false);
+  assert.match(stop.description, /Nội tim mạch \(Tầng 4 Nhà B7\)/);
 });
 
 test('tour-b3 mô tả Nhà B3 đủ 4 tầng đúng chuyên khoa từng tầng', () => {
@@ -414,39 +329,6 @@ test('tour-b3 mô tả Nhà B3 đủ 4 tầng đúng chuyên khoa từng tầng'
   assert.match(stop.subtitle, /4 tầng/);
 });
 
-test('video Hồi sức tích cực 1 ghi đúng Tầng 3 Nhà B3; Nội tim mạch ghi đúng Tầng 4 Nhà B7', () => {
-  assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Hồi sức tích cực 1'], {
-    blockId: 'B3',
-    floorLabel: 'Tầng 3',
-  });
-  assert.ok(floorDepartmentsText(blockById('B3'), 3).includes('Khoa Hồi sức tích cực 1'));
-
-  const icuVideo = videoById('u346db8zChQ');
-  const icuText = videoText(icuVideo);
-  assert.equal(icuVideo.blockId, 'B3');
-  assert.match(icuText, /Hồi sức [Tt]ích cực 1/);
-  assert.match(icuText, /Tầng 3 Nhà B3/);
-  assert.doesNotMatch(icuText, /Tầng 2 Nhà B3/);
-  assert.equal(icuVideo.cameraPreset, 'cluster_b3_b8_b6');
-
-  // Khoa Nội tim mạch chỉ nằm ở Tầng 4 Nhà B7 (không phải Tầng 3–4).
-  assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Nội tim mạch'], {
-    blockId: 'B7',
-    floorLabel: 'Tầng 4',
-  });
-  const b7 = blockById('B7');
-  assert.ok(floorDepartmentsText(b7, 4).includes('Khoa Nội tim mạch'));
-  assert.equal(/Nội tim mạch/.test(floorDepartmentsText(b7, 3)), false);
-
-  const cardioVideo = videoById('N4ojPOFV_ew');
-  const cardioText = videoText(cardioVideo);
-  assert.equal(cardioVideo.blockId, 'B7');
-  assert.match(cardioText, /Nội [Tt]im mạch/);
-  assert.match(cardioText, /Tầng 4 tòa Nhà B7/);
-  assert.doesNotMatch(cardioText, /Tầng 3/);
-  assert.equal(cardioVideo.cameraPreset, 'cluster_b3_b8_b6');
-});
-
 test('tour-b8 không còn ghép "Ngoại thần kinh – Ung bướu"; Ung bướu thuộc Nhà B5', () => {
   assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Ung bướu'], { blockId: 'B5', floorLabel: 'Tầng 1–6' });
   assert.deepEqual(DEPARTMENT_BLOCK_MAP['Khoa Ngoại thần kinh'], {
@@ -480,12 +362,299 @@ test('tour-b8 không còn ghép "Ngoại thần kinh – Ung bướu"; Ung bư�
   assert.doesNotMatch(floorClause(5), /Ung bướu/);
 });
 
-/** Lấy video theo blockId mà không phụ thuộc việc import thêm hàm từ youtubeVideos. */
-function getVideosForBlockSafe(blockId: string): string[] {
-  return HOSPITAL_YOUTUBE_VIDEOS.filter((v) => v.blockId === blockId).map((v) => v.id);
-}
+// ============================================================================
+// 4. Sửa nội dung tour Cổng 1 theo thực tế đường Cù Chính Lan không dải phân cách
+// ============================================================================
 
-// 5. partnersData.ts: ánh xạ thời tiết WMO → hiệu ứng 3D và nhãn tiếng Việt
+test('tour Cổng 1: đường Cù Chính Lan hai chiều không dải phân cách, rẽ tại cổng; khoảng cách ~450 m', () => {
+  const gate1 = tourById('tour-gate1');
+  const gateText = tourText(gate1).toLowerCase();
+
+  assert.match(gateText, /hai chiều/);
+  assert.match(gateText, /không có dải phân cách/);
+  assert.match(gateText, /cổng số 1/);
+  // Không còn câu sai "rẽ trực tiếp qua điểm mở dải phân cách".
+  assert.doesNotMatch(gateText, /điểm mở dải phân cách/);
+  assert.doesNotMatch(gateText, /qua dải phân cách/);
+  assert.doesNotMatch(gateText, /rẽ trực tiếp qua/);
+  // Mọi lần nhắc "dải phân cách" trong toàn bộ tour phải là phủ định "không có dải phân cách".
+  for (const stop of GUIDED_3D_TOUR_STOPS) {
+    const stripped = tourText(stop).toLowerCase().replace(/không có dải phân cách/g, '');
+    assert.doesNotMatch(stripped, /dải phân cách/, `tour ${stop.id} còn nhắc dải phân cách khẳng định`);
+  }
+
+  // Khoảng cách tới Cầu Hữu Nghị thống nhất ~450 m (khớp hospitalData subtitle), không còn "chưa đầy 300 m".
+  const overview = tourText(tourById('tour-overview'));
+  assert.match(overview, /450 m/);
+  assert.doesNotMatch(overview, /300 m/);
+  for (const stop of GUIDED_3D_TOUR_STOPS) {
+    assert.doesNotMatch(tourText(stop), /chưa đầy 300 m/, `tour ${stop.id} còn khoảng cách 300 m chưa thống nhất`);
+    assert.doesNotMatch(tourText(stop), /điểm mở dải phân cách/i);
+  }
+
+  // Cổng số 1 / Cổng số 2 vẫn khớp mô tả phương tiện trong HOSPITAL_GATES.
+  assert.match(HOSPITAL_GATES.gate1.vehicleLabel, /Ô tô/);
+  assert.match(HOSPITAL_GATES.gate2.vehicleLabel, /Xe máy/);
+});
+
+// ============================================================================
+// 5. Quy trình khám 4 bước & mốc lịch sử: trung thực, không QR/kiosk/"hàng nghìn"
+// ============================================================================
+
+test('PATIENT_CHECKUP_STEPS: 4 bước đúng khối, bỏ thanh toán QR/kiosk, A6 là lựa chọn theo yêu cầu', () => {
+  assert.equal(PATIENT_CHECKUP_STEPS.length, 4);
+  assert.deepEqual(
+    PATIENT_CHECKUP_STEPS.map((s) => s.step),
+    [1, 2, 3, 4],
+  );
+  assert.deepEqual(
+    PATIENT_CHECKUP_STEPS.map((s) => s.blockId),
+    ['A2', 'A6', 'B3', 'TH'],
+  );
+  for (const step of PATIENT_CHECKUP_STEPS) {
+    assert.ok(step.title.trim().length > 0);
+    assert.ok(step.detail.trim().length > 0);
+    assert.ok(getBlockById(step.blockId), `Bước ${step.step} tham chiếu khối không tồn tại: ${step.blockId}`);
+    assert.ok(step.blockLabel.includes(step.blockId), `Nhãn khối bước ${step.step} phải chứa mã ${step.blockId}`);
+  }
+
+  const allText = PATIENT_CHECKUP_STEPS.map((s) => `${s.title}. ${s.detail}`).join('\n');
+
+  // Bước 3: cận lâm sàng theo chỉ định, thanh toán theo hướng dẫn tại quầy — không còn "Thanh toán QR".
+  assert.match(PATIENT_CHECKUP_STEPS[2].title, /cận lâm sàng/i);
+  assert.match(PATIENT_CHECKUP_STEPS[2].title, /theo chỉ định/i);
+  assert.doesNotMatch(PATIENT_CHECKUP_STEPS[2].title, /Thanh toán|QR/i);
+  assert.match(PATIENT_CHECKUP_STEPS[2].detail, /quầy thu viện phí/);
+  assert.match(PATIENT_CHECKUP_STEPS[2].detail, /B3/);
+  assert.match(PATIENT_CHECKUP_STEPS[2].detail, /B16/);
+
+  // Bước 2: A6 (khám theo yêu cầu) chỉ là lựa chọn, không bắt buộc với mọi người bệnh.
+  assert.match(PATIENT_CHECKUP_STEPS[1].detail, /Nếu khám theo yêu cầu/);
+  assert.match(PATIENT_CHECKUP_STEPS[1].detail, /A2/);
+  assert.match(PATIENT_CHECKUP_STEPS[1].detail, /A6/);
+
+  // Bước 1: nêu đúng cổng theo phương tiện, không khẳng định VNeID.
+  assert.match(PATIENT_CHECKUP_STEPS[0].detail, /Cổng số 1/);
+  assert.match(PATIENT_CHECKUP_STEPS[0].detail, /Cổng số 2/);
+  assert.doesNotMatch(PATIENT_CHECKUP_STEPS[0].detail, /VNeID/);
+
+  // Không còn khẳng định thanh toán QR / kiosk / VNeID chưa được xác minh.
+  assert.doesNotMatch(allText, /VietQR|\bQR\b|kiosk|Kiosk|VNeID|quét mã|không tiền mặt/i);
+});
+
+test('HOSPITAL_HISTORY_MILESTONES: giữ mốc 1948 và bỏ tuyên bố "hàng nghìn kỹ thuật" chưa kiểm chứng', () => {
+  assert.ok(HOSPITAL_HISTORY_MILESTONES.length >= 5);
+  assert.equal(HOSPITAL_HISTORY_MILESTONES[0].year, '1948');
+
+  const seenYears = new Set<string>();
+  for (const milestone of HOSPITAL_HISTORY_MILESTONES) {
+    assert.ok(milestone.year.trim().length > 0);
+    assert.ok(milestone.title.trim().length > 0);
+    assert.ok(milestone.detail.trim().length > 0);
+    assert.ok(!seenYears.has(milestone.year), `Mốc lịch sử bị trùng năm ${milestone.year}`);
+    seenYears.add(milestone.year);
+  }
+
+  const allText = HOSPITAL_HISTORY_MILESTONES.map((m) => `${m.title}. ${m.detail}`).join('\n');
+  assert.doesNotMatch(allText, /hàng nghìn|100%|hiện đại nhất|đầy đủ|tiên phong|hoàn toàn/i);
+  // Mốc 2006–2007 vẫn nêu khu kỹ thuật cao viện trợ Nhật Bản gắn với Nhà B3.
+  assert.match(allText, /Nhật Bản/);
+  assert.match(allText, /B3/);
+});
+
+// ============================================================================
+// 6. Ghi chú hành trình & giờ bãi xe: không còn nội dung chưa xác minh
+// ============================================================================
+
+test('patientJourney: ghi chú BHYT/thanh toán trung tính, không còn VietQR/kiosk/VNeID', () => {
+  assert.ok(PATIENT_JOURNEY_INSURANCE_NOTES.length >= 4);
+  const journey = buildPatientJourney({ travelMode: 'foot', gateId: 'auto' });
+  assert.equal(journey.insuranceNotes, PATIENT_JOURNEY_INSURANCE_NOTES);
+
+  const allNotes = [
+    ...PATIENT_JOURNEY_INSURANCE_NOTES,
+    ...journey.steps.flatMap((step) => step.notes),
+  ].join('\n');
+  assert.doesNotMatch(allNotes, /VietQR|\bQR\b|kiosk|Kiosk|VNeID|quét mã/i);
+  assert.match(allNotes, /quầy thu viện phí/);
+  assert.match(allNotes, /115/);
+  assert.match(allNotes, /BHYT/);
+  assert.match(allNotes, /CCCD/);
+});
+
+test('operatingHours: bãi giữ xe không bịa khung giờ 06:30–19:00', () => {
+  for (const id of ['PKK', 'PKC1', 'PKC2', 'PKO']) {
+    const info = getBlockOperatingInfo(id);
+    assert.equal(info.schedule, 'Theo giờ phục vụ · hỏi bảo vệ tại cổng', `Bãi xe ${id}`);
+    assert.equal(info.open24h, false);
+  }
+  for (const block of HOSPITAL_BLOCKS) {
+    const info = getBlockOperatingInfo(block.id);
+    assert.doesNotMatch(info.schedule, /06:30|19:00/, `${block.id} còn khung giờ chưa xác minh`);
+  }
+});
+
+// ============================================================================
+// 7. Dữ liệu chết đã dọn & nội dung tĩnh trung thực trong tệp nguồn
+// ============================================================================
+
+test('youtubeVideos.ts chỉ còn nội dung hướng dẫn tĩnh; catalog YouTube chết đã bị gỡ', () => {
+  assert.deepEqual(
+    Object.keys(youtubeVideosModule).sort(),
+    ['GUIDED_3D_TOUR_STOPS', 'HOSPITAL_HISTORY_MILESTONES', 'PATIENT_CHECKUP_STEPS'],
+  );
+  for (const stop of GUIDED_3D_TOUR_STOPS) {
+    assert.equal('videoId' in stop, false, `Tour ${stop.id} không còn trường videoId chết`);
+    assert.doesNotMatch(tourText(stop), /youtube|youtu\.be|video/i);
+  }
+
+  const source = readSource('./youtubeVideos.ts');
+  assert.doesNotMatch(source, /HOSPITAL_YOUTUBE_VIDEOS|OFFICIAL_YOUTUBE_CHANNEL|VIDEO_CATEGORY_LABELS|getYoutube|getVideoById|getVideosForBlock|HospitalYouTubeVideo|VideoCategory/);
+  assert.doesNotMatch(source, /youtube\.com|youtu\.be|i\.ytimg|videoId/);
+  assert.doesNotMatch(source, /100% verified|hàng nghìn|chưa đầy 300 m|điểm mở dải phân cách|Thanh toán QR/i);
+});
+
+test('partnersData.ts chỉ còn helper thời tiết; các mảng đối tác/y tế số đã bị gỡ', () => {
+  assert.deepEqual(
+    Object.keys(partnersModule).sort(),
+    ['getWeatherEffectLabel', 'mapWeatherCodeTo3DEffect'],
+  );
+  const source = readSource('./partnersData.ts');
+  assert.doesNotMatch(source, /CENTRAL_HOSPITAL_PARTNERS|DIGITAL_HEALTH_SYSTEMS|ECOSYSTEM_PARTNERS|CentralHospitalPartner|DigitalHealthSystem|EcosystemPartner/);
+  assert.doesNotMatch(
+    source,
+    /Bạch Mai|Việt Đức|VietinBank|Viettel|VietQR|Bảo Việt|Zalo OA|VNeID|\bEMR\b|\bHIS\b|\bLIS\b|\bPACS\b|Giải thưởng|Đạt chuẩn/i,
+  );
+  // Hàm thời tiết vẫn hoạt động.
+  assert.equal(mapWeatherCodeTo3DEffect(0), 'clear');
+  assert.ok(getWeatherEffectLabel('rain').length > 0);
+});
+
+test('HospitalInfoModal: chỉ còn 4 mục Tổng quan / Lịch sử & Quy trình / Ban ngành & Khoa / Nguồn dữ liệu', () => {
+  const source = readSource('../components/HospitalInfoModal.tsx');
+  assert.match(
+    source,
+    /export type HospitalInfoTab = 'overview' \| 'history' \| 'departments' \| 'sources';/,
+  );
+  for (const label of ['Tổng quan', 'Lịch sử & Quy trình', 'Ban ngành & 45 Khoa', 'Nguồn dữ liệu']) {
+    assert.ok(source.includes(label), `HospitalInfoModal thiếu nhãn mục "${label}"`);
+  }
+  for (const banned of [
+    'Đối tác & Y tế số',
+    'partnersData',
+    'CENTRAL_HOSPITAL_PARTNERS',
+    'DIGITAL_HEALTH_SYSTEMS',
+    'ECOSYSTEM_PARTNERS',
+    'VietQR',
+    'Bảo Việt',
+    'VNeID',
+    'EMR · HIS',
+    'Chuyển đổi số',
+    'Giải thưởng',
+    'API Miễn phí',
+    'Tích hợp sẵn',
+    'Zalo OA',
+    'Bạch Mai',
+  ]) {
+    assert.equal(source.includes(banned), false, `HospitalInfoModal còn nội dung đã bỏ: "${banned}"`);
+  }
+  // Prop tương thích App vẫn còn (tuỳ chọn) và không còn nhánh render tab partners.
+  assert.match(source, /onOpenDigitalHealth\?:/);
+  assert.doesNotMatch(source, /tab === 'partners'/);
+  assert.match(source, /sổ tay chuẩn bị đi khám tĩnh/i);
+});
+
+test('DigitalHealthModal là sổ tay tĩnh: không form cá nhân, mã phiếu/QR, bảng giá hay thương hiệu chưa xác minh', () => {
+  const source = readSource('../components/DigitalHealthModal.tsx');
+
+  // Tương thích App: giữ nguyên export type và props.
+  assert.match(
+    source,
+    /export type DigitalHealthTab = 'booking' \| 'bhyt' \| 'zalo' \| 'vietqr';/,
+  );
+  assert.match(source, /open: boolean;/);
+  assert.match(source, /initialTab\?: DigitalHealthTab;/);
+  assert.match(source, /initialBlockId\?: string \| null;/);
+  assert.match(source, /onClose: \(\) => void;/);
+  assert.match(source, /onRouteToBlock: \(blockId: string\) => void;/);
+  assert.match(source, /export function DigitalHealthModal\(/);
+
+  // Tiêu đề & cấu trúc truy cập.
+  assert.ok(source.includes('Sổ tay chuẩn bị đi khám'));
+  assert.match(source, /role="dialog"/);
+  assert.match(source, /aria-modal="true"/);
+  assert.match(source, /hb-sheet/);
+  assert.match(source, /href="tel:115"/);
+  assert.match(source, /baohiemxahoi\.gov\.vn/);
+  assert.match(source, /HOSPITAL_PROFILE_2026\.hotline/);
+  assert.match(source, /HOSPITAL_PROFILE_2026\.website/);
+  assert.match(source, /PATIENT_CHECKUP_STEPS/);
+
+  // Không còn dữ liệu cá nhân / mã phiếu / QR / bảng giá / thương hiệu chưa kiểm chứng.
+  for (const banned of [
+    'localStorage',
+    'STORAGE_KEY',
+    'VIETQR_PACKAGES',
+    'buildTicketQrPath',
+    'buildAppointmentCode',
+    'buildQueueNumber',
+    'buildAppointmentIcs',
+    'validateAppointment',
+    'APPOINTMENT_TIME_SLOTS',
+    'utils/appointment',
+    '<svg',
+    'VietQR',
+    'VietinBank',
+    'Viettel',
+    'Bảo Việt',
+    'Bảo hiểm Bảo Việt',
+    'VNeID',
+    'Zalo',
+    'Zalo OA',
+    'Kiosk',
+    'kiosk',
+    '38.700',
+    '150.000',
+    '295.000',
+    '1.250.000',
+    'Minh họa',
+    'mô phỏng',
+    'Tạo phiếu',
+    'Mã phiếu',
+    'Số thứ tự dự kiến',
+    'Đặt lịch',
+    'CSKH',
+  ]) {
+    assert.equal(source.includes(banned), false, `DigitalHealthModal còn nội dung đã bỏ: "${banned}"`);
+  }
+  // Không còn tab hiển thị cho 'vietqr'; id cũ 'vietqr' chỉ được chuẩn hoá về 'booking'.
+  assert.equal(source.includes("id: 'vietqr'"), false);
+  assert.match(source, /id: 'zalo', label: 'Liên hệ tổng đài'/);
+  assert.match(source, /tab === 'booking'/);
+  assert.match(source, /tab === 'bhyt'/);
+  assert.match(source, /tab === 'zalo'/);
+  // Không còn nhánh render cho 'vietqr': giá trị cũ được chuẩn hoá về 'booking'.
+  assert.equal(source.includes("tab === 'vietqr'"), false);
+  assert.match(source, /function normalizeHealthTab\(/);
+});
+
+test('BuildingInspector: nút Cấp cứu gọi 115, nút đổi tên "Chuẩn bị đi khám", không còn "Đặt lịch"/"Nghe AI"', () => {
+  const source = readSource('../components/BuildingInspector.tsx');
+  assert.match(source, /href="tel:115"/);
+  assert.match(source, /aria-label="Gọi cấp cứu 115"/);
+  assert.ok(source.includes('Chuẩn bị đi khám'));
+  assert.match(source, /<Phone[^>]*aria-hidden="true" \/>\s*Cấp cứu\s*<\/a>/);
+  for (const banned of ['Đặt lịch', 'Nghe AI', 'onOpenAiVoice', 'tel:0353919595', 'hotline.replace', 'HOSPITAL_PROFILE_2026']) {
+    assert.equal(source.includes(banned), false, `BuildingInspector còn nội dung đã bỏ: "${banned}"`);
+  }
+  // Vẫn giữ 2 nút thao tác nhanh (Chuẩn bị đi khám + Cấp cứu) trên lưới 2 cột.
+  assert.match(source, /grid-cols-2/);
+  assert.match(source, /onOpenBooking\(block\.id\)/);
+  assert.match(source, /onRouteToBlock\(block\.id\)/);
+});
+
+// ============================================================================
+// 8. partnersData.ts: ánh xạ thời tiết WMO → hiệu ứng 3D và nhãn tiếng Việt
 // ============================================================================
 
 test('mapWeatherCodeTo3DEffect phân biệt mưa nhẹ, mưa lớn, dông sét, tuyết theo đúng mã WMO', () => {

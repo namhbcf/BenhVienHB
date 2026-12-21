@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import {
   Bike,
   Car,
@@ -430,6 +430,23 @@ export function EntranceRoutePanel({
                 </>
               )}
             </button>
+
+            {/* Gợi ý gửi xe thực tế theo phương tiện & điểm đến (từ parkingData/campusRouting) */}
+            {route.parkingGuidance && (
+              <div className="hb-notice hb-notice-gold flex items-start gap-2 text-[12px] leading-relaxed">
+                <Car
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                  style={{ color: 'var(--hb-gold)' }}
+                />
+                <div className="min-w-0">
+                  <div className="hb-eyebrow" style={{ color: 'var(--hb-gold)' }}>
+                    Gửi xe &amp; lối vào
+                  </div>
+                  <p className="mt-0.5">{route.parkingGuidance}</p>
+                </div>
+              </div>
+            )}
 
             {/* Step-by-step entrance directions, set like numbered minutes */}
             <ol className="border-t" style={{ borderColor: 'var(--hb-line)' }}>
