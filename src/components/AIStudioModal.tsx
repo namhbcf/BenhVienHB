@@ -320,26 +320,28 @@ export function AIStudioModal({
       role="dialog"
       aria-modal="true"
       aria-label="Google AI Studio & Quay Video 3D Drone"
-      className="fixed inset-0 z-[1050] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-4"
+      className="fixed inset-0 z-[1050] flex items-center justify-center p-3 sm:p-4"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--hb-ink) 58%, transparent)' }}
       onClick={() => {
         if (!isRecording) onClose();
       }}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-2xl"
+        className="hb-sheet flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 px-5 py-4">
+        {/* Header — đầu sổ: nhãn mono, tên hồ sơ serif, đường chỉ đỏ bên trái */}
+        <div className="hb-panel-head relative flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+          <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[3px] bg-[var(--hb-accent)]" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="hb-eyebrow flex items-center gap-1.5 text-[var(--hb-brand)]">
+              <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
               Google AI Studio · Quay Drone 3D · Gemini Search & TTS
             </div>
-            <h2 className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="hb-display mt-1.5 text-xl sm:text-[26px]">
               AI Studio & Quay Video 3D Mở Mái
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="hb-muted mt-1.5 text-xs leading-relaxed">
               {selectedBlockObj
                 ? `Đang chọn khối ${selectedBlockObj.code} (${selectedBlockObj.name}) · Chế độ ${lightingMode === 'night' ? 'Ban đêm' : lightingMode === 'golden' ? 'Hoàng hôn' : 'Ban ngày'}`
                 : 'Quay video 3D Drone trực tiếp, soạn kịch bản Veo 3, hỏi đáp AI dẫn đường và nghe thuyết minh tiếng Việt'}
@@ -350,14 +352,16 @@ export function AIStudioModal({
             disabled={isRecording}
             aria-label="Đóng AI Studio"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] border border-[var(--hb-line)] text-[var(--hb-muted)] transition-colors hover:bg-[var(--hb-surface-2)] hover:text-[var(--hb-ink)] disabled:opacity-40"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Clean 3-tab Switcher */}
-        <div className="flex items-center gap-1 border-b border-slate-200/80 dark:border-slate-800 px-5 py-2 overflow-x-auto">
+        {/* Tab điều hướng kiểu mục lục sổ tay: gạch chân đỏ gạch cho mục đang mở */}
+        <div
+          className="flex items-center overflow-x-auto border-b border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-5 sm:px-6"
+        >
           {[
             { id: 'cinema' as const, label: 'Quay 3D & Kịch bản Veo 3', icon: Clapperboard },
             { id: 'guide' as const, label: 'Trợ lý AI Dẫn đường', icon: Search },
@@ -368,14 +372,11 @@ export function AIStudioModal({
               <button
                 key={item.id}
                 type="button"
+                aria-selected={tab === item.id}
                 onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  tab === item.id
-                    ? 'bg-slate-900 dark:bg-sky-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
+                className="hb-tab"
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 {item.label}
               </button>
             );
@@ -383,135 +384,136 @@ export function AIStudioModal({
         </div>
 
         {/* Body */}
-        <div className="hb-scroll flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="hb-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           {/* TAB 1: LIVE 3D DRONE VIDEO RECORDER + VEO 3 PROMPT ARCHITECT */}
           {tab === 'cinema' && (
             <>
-              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <Film className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              <section className="hb-sheet-flat space-y-3.5 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="hb-title flex items-center gap-2 text-[17px] leading-snug">
+                      <Film aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
                       Quay Video Drone 3D Trực Tiếp (WebM · 100% cục bộ)
                     </h3>
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                    <p className="hb-soft mt-1 max-w-xl text-xs leading-relaxed">
                       Tự động bay Drone 10 giây vòng quanh 33 khối nhà mở mái, hàng cây xanh và sông Đà ngay trên cảnh 3D thật.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {!isRecording ? (
                       <button
                         type="button"
                         onClick={startLiveDroneRecording}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:hover:bg-sky-700 transition-colors"
+                        className="hb-btn hb-btn-primary px-3.5 py-2"
                       >
-                        <Film className="h-3.5 w-3.5" />
+                        <Film aria-hidden="true" className="h-3.5 w-3.5" />
                         Quay Drone 3D (10s)
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={stopRecording}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-700 transition-colors"
+                        className="hb-btn hb-btn-accent px-3.5 py-2"
                       >
-                        <Square className="h-3.5 w-3.5 fill-current" />
+                        <Square aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
                         Dừng ({recordProgress}%)
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={handleCaptureKeyframe}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="hb-btn hb-btn-ghost px-3 py-2"
                     >
-                      <Camera className="h-3.5 w-3.5" />
+                      <Camera aria-hidden="true" className="h-3.5 w-3.5" />
                       Chụp Keyframe
                     </button>
                   </div>
                 </div>
 
                 {isRecording && (
-                  <div className="space-y-1.5">
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                  <div className="space-y-1.5 border-t border-[var(--hb-line)] pt-3">
+                    <div className="h-1.5 w-full overflow-hidden rounded-[2px] border border-[var(--hb-line)] bg-[var(--hb-surface-3)]">
                       <div
-                        className="h-full bg-sky-600 transition-all duration-150"
+                        className="h-full bg-[var(--hb-accent)] transition-all duration-150"
                         style={{ width: `${recordProgress}%` }}
                       />
                     </div>
-                    <p className="text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                    <p className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-[var(--hb-accent)] tabular-nums">
+                      <span aria-hidden="true" className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--hb-accent)]" />
                       Đang ghi hình đường bay Drone 3D ({recordProgress}%)...
                     </p>
                   </div>
                 )}
 
                 {recorderError && (
-                  <p className="rounded-lg bg-rose-50 dark:bg-rose-950/50 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                  <p className="hb-notice hb-notice-accent text-xs leading-relaxed">
                     {recorderError}
                   </p>
                 )}
 
                 {recordedVideoUrl && (
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-2.5 border-t border-[var(--hb-line)] pt-3">
                     <video
                       src={recordedVideoUrl}
                       controls
-                      className="w-full max-h-60 rounded-xl bg-slate-950"
+                      className="max-h-60 w-full rounded-[3px] border border-[var(--hb-line-strong)] bg-black"
                     />
                     <a
                       href={recordedVideoUrl}
                       download="bvdk-hoa-binh-3d-drone.webm"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                      className="hb-btn hb-btn-primary px-3.5 py-2"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download aria-hidden="true" className="h-3.5 w-3.5" />
                       Tải Video 3D Drone (.webm)
                     </a>
                   </div>
                 )}
 
                 {keyframeUrl && (
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 pt-1">
+                  <div className="flex flex-col items-start gap-3 border-t border-[var(--hb-line)] pt-3 sm:flex-row sm:items-center">
                     <img
                       src={keyframeUrl}
                       alt="Khung hình 3D bệnh viện"
-                      className="h-24 w-40 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
+                      className="h-24 w-40 rounded-[3px] border border-[var(--hb-line-strong)] object-cover"
                     />
                     <div className="space-y-1.5">
-                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                      <div className="text-xs font-semibold text-[var(--hb-ink)]">
                         Khung hình 3D đầu vào cho Veo 3 (Image-to-Video)
                       </div>
                       <a
                         href={keyframeUrl}
                         download="bvdk-hoa-binh-veo3-keyframe.png"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="hb-btn hb-btn-ghost px-3 py-1.5"
                       >
-                        <Download className="h-3.5 w-3.5" />
+                        <Download aria-hidden="true" className="h-3.5 w-3.5" />
                         Tải ảnh PNG Keyframe
                       </a>
                     </div>
                   </div>
                 )}
-              </div>
+              </section>
 
               {/* Veo 3 Prompt Studio (Powered by free-tier Gemini Helium) */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+              <section className="hb-sheet-flat space-y-3.5 p-4 sm:p-5">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Sparkles className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                  <h3 className="hb-title flex items-center gap-2 text-[17px] leading-snug">
+                    <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-gold)]" />
                     Xưởng Kịch bản Veo 3 Điện ảnh (Gemini AI)
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="hb-muted mt-1 max-w-2xl text-xs leading-relaxed">
                     Tạo prompt chuẩn Veo 3 theo góc máy, ánh sáng 3D và khối nhà để ghép cùng Keyframe PNG trên Google Veo 3 / Flow (render Veo 3 trực tiếp yêu cầu khóa API trả phí).
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    <label className="hb-eyebrow mb-1.5 block text-[var(--hb-ink-soft)]">
                       Khối nhà trọng tâm
                     </label>
                     <select
                       value={veoBlockId}
                       onChange={(e) => setVeoBlockId(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-900 dark:text-white"
+                      className="hb-input"
                     >
                       <option value="">Toàn cảnh 33 khối mở mái & Sông Đà</option>
                       {HOSPITAL_BLOCKS.map((b) => (
@@ -522,7 +524,7 @@ export function AIStudioModal({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    <label className="hb-eyebrow mb-1.5 block text-[var(--hb-ink-soft)]">
                       Phong cách cú máy
                     </label>
                     <select
@@ -535,7 +537,7 @@ export function AIStudioModal({
                             | 'street_to_campus',
                         )
                       }
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-900 dark:text-white"
+                      className="hb-input"
                     >
                       <option value="architectural_drone">Drone kiến trúc mở mái toàn cảnh</option>
                       <option value="cinematic_orbit">Quay vòng 360° tòa nhà cận cảnh</option>
@@ -544,46 +546,52 @@ export function AIStudioModal({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={veoLoading}
-                  onClick={handleGenerateVeoPrompt}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-bold text-white hover:bg-sky-800 disabled:opacity-60"
-                >
-                  {veoLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  )}
-                  {veoLoading ? 'Đang soạn kịch bản Veo 3...' : 'Tạo Kịch bản Veo 3 bằng Gemini'}
-                </button>
+                <div className="border-t border-[var(--hb-line)] pt-3.5">
+                  <button
+                    type="button"
+                    disabled={veoLoading}
+                    onClick={handleGenerateVeoPrompt}
+                    className="hb-btn hb-btn-primary px-4 py-2"
+                  >
+                    {veoLoading ? (
+                      <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                    )}
+                    {veoLoading ? 'Đang soạn kịch bản Veo 3...' : 'Tạo Kịch bản Veo 3 bằng Gemini'}
+                  </button>
+                </div>
 
                 {veoError && (
-                  <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                  <div className="hb-notice hb-notice-gold text-xs leading-relaxed">
                     {veoError}
                   </div>
                 )}
 
                 {veoResult && (
-                  <div className="space-y-3 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/70 p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                  <div className="hb-inset space-y-3 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-[var(--hb-brand)]">
                         {veoResult.cameraSpecs}
                       </span>
                       <button
                         type="button"
                         onClick={handleCopyVeoPrompt}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="hb-btn hb-btn-ghost px-2.5 py-1 text-[11px]"
                       >
-                        {copiedVeo ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                        {copiedVeo ? (
+                          <Check aria-hidden="true" className="h-3 w-3 text-[var(--hb-ok)]" />
+                        ) : (
+                          <Copy aria-hidden="true" className="h-3 w-3" />
+                        )}
                         {copiedVeo ? 'Đã sao chép' : 'Sao chép Prompt'}
                       </button>
                     </div>
-                    <p className="select-text rounded-lg bg-white dark:bg-slate-950/70 p-3 font-mono text-xs text-slate-800 dark:text-slate-200 leading-relaxed border border-slate-200/70 dark:border-slate-800">
+                    <p className="hb-selectable rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] p-3 font-mono text-xs leading-relaxed text-[var(--hb-ink)]">
                       {veoResult.veoPromptEn}
                     </p>
                     {veoResult.vietnameseDirectorNotes.length > 0 && (
-                      <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300 list-disc pl-4">
+                      <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-[var(--hb-ink-soft)]">
                         {veoResult.vietnameseDirectorNotes.map((note, idx) => (
                           <li key={idx}>{note}</li>
                         ))}
@@ -591,24 +599,26 @@ export function AIStudioModal({
                     )}
                   </div>
                 )}
-              </div>
+              </section>
             </>
           )}
 
           {/* TAB 2: GEMINI AI HOSPITAL NAVIGATOR + GOOGLE SEARCH */}
           {tab === 'guide' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_AI_QUESTIONS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => handleAskGuide(q)}
-                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:border-sky-400 hover:text-sky-700 dark:hover:text-sky-300 transition-colors text-left"
-                  >
-                    {q}
-                  </button>
-                ))}
+              <div className="border-t border-[var(--hb-line)] pt-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_AI_QUESTIONS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => handleAskGuide(q)}
+                      className="hb-chip max-w-full px-3 py-1.5 text-left text-[11px] leading-snug font-medium whitespace-normal"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <form
@@ -616,44 +626,44 @@ export function AIStudioModal({
                   e.preventDefault();
                   handleAskGuide();
                 }}
-                className="flex gap-2"
+                className="flex items-stretch gap-2"
               >
                 <input
                   type="text"
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   placeholder="Hỏi đường vào cổng, khoa phòng, gửi xe, giờ khám tại BVĐK tỉnh Hòa Bình..."
-                  className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
+                  className="hb-input min-w-0 flex-1 px-3.5 py-2.5 text-[13px]"
                 />
                 <button
                   type="submit"
                   disabled={guideLoading || !question.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-sky-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 dark:hover:bg-sky-700 disabled:opacity-50"
+                  className="hb-btn hb-btn-primary shrink-0 px-4 py-2.5"
                 >
                   {guideLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Send className="h-3.5 w-3.5" />
+                    <Send aria-hidden="true" className="h-3.5 w-3.5" />
                   )}
                   Hỏi AI
                 </button>
               </form>
 
               {guideError && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+                <div className="hb-notice hb-notice-gold text-xs leading-relaxed">
                   {guideError}
                 </div>
               )}
 
               {guideResult && (
-                <div className="space-y-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 p-4">
-                  <div className="whitespace-pre-line text-xs text-slate-800 dark:text-slate-100 leading-relaxed">
+                <section className="hb-sheet-flat space-y-3 border-l-[3px] border-l-[var(--hb-brand)] p-4 sm:p-5">
+                  <div className="hb-selectable text-[13px] leading-relaxed whitespace-pre-line text-[var(--hb-ink)]">
                     {guideResult.answer}
                   </div>
 
                   {guideResult.mentionedBlocks.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700">
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--hb-line)] pt-3">
+                      <span className="hb-eyebrow mr-1">
                         Bay tới khối trên 3D:
                       </span>
                       {guideResult.mentionedBlocks.map((code) => (
@@ -664,9 +674,9 @@ export function AIStudioModal({
                               onFocusBlock(code);
                               onClose();
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-1 font-mono text-[11px] font-bold text-red-600 dark:text-rose-400 hover:border-sky-500"
+                            className="hb-chip px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--hb-accent)]"
                           >
-                            <MapPin className="h-3 w-3" />
+                            <MapPin aria-hidden="true" className="h-3 w-3" />
                             {code}
                           </button>
                           <button
@@ -675,7 +685,7 @@ export function AIStudioModal({
                               onRouteToBlock(code);
                               onClose();
                             }}
-                            className="rounded-lg bg-sky-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-sky-700"
+                            className="hb-btn hb-btn-primary px-2 py-1 text-[11px]"
                           >
                             Dẫn đường
                           </button>
@@ -685,8 +695,8 @@ export function AIStudioModal({
                   )}
 
                   {guideResult.sources.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700 space-y-1">
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <div className="space-y-2 border-t border-[var(--hb-line)] pt-3">
+                      <div className="hb-eyebrow">
                         Nguồn tham khảo Google Search:
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -696,16 +706,16 @@ export function AIStudioModal({
                             href={src.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline max-w-[260px] truncate"
+                            className="hb-chip max-w-[260px] truncate px-2.5 py-1 text-[11px] font-medium text-[var(--hb-brand)] hover:bg-[var(--hb-surface)] hover:text-[var(--hb-brand-strong)]"
                           >
-                            <ExternalLink className="h-3 w-3 shrink-0" />
+                            <ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" />
                             <span className="truncate">{src.title}</span>
                           </a>
                         ))}
                       </div>
                     </div>
                   )}
-                </div>
+                </section>
               )}
             </div>
           )}
@@ -713,18 +723,20 @@ export function AIStudioModal({
           {/* TAB 3: GEMINI VIETNAMESE AI VOICE NARRATION (TTS) */}
           {tab === 'voice' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 p-4 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Volume2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  Thuyết minh Giọng nói Tiếng Việt AI (Gemini TTS)
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Tạo bản thuyết minh âm thanh WAV sắc nét giới thiệu khối nhà đang chọn, lộ trình đường vào đang hiển thị hoặc toàn cảnh 33 khối nhà bệnh viện.
-                </p>
+              <section className="hb-sheet-flat space-y-3.5 p-4 sm:p-5">
+                <div>
+                  <h3 className="hb-title flex items-center gap-2 text-[17px] leading-snug">
+                    <Volume2 aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
+                    Thuyết minh Giọng nói Tiếng Việt AI (Gemini TTS)
+                  </h3>
+                  <p className="hb-soft mt-1 max-w-2xl text-xs leading-relaxed">
+                    Tạo bản thuyết minh âm thanh WAV sắc nét giới thiệu khối nhà đang chọn, lộ trình đường vào đang hiển thị hoặc toàn cảnh 33 khối nhà bệnh viện.
+                  </p>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 border-t border-[var(--hb-line)] pt-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                    <label className="hb-eyebrow mb-1.5 block text-[var(--hb-ink-soft)]">
                       Nội dung thuyết minh
                     </label>
                     <select
@@ -732,7 +744,7 @@ export function AIStudioModal({
                       onChange={(e) =>
                         setVoiceScope(e.target.value as 'overview' | 'block' | 'route')
                       }
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-900 dark:text-white"
+                      className="hb-input"
                     >
                       <option value="block">Giới thiệu 1 khối nhà cụ thể</option>
                       <option value="route">Đọc hướng dẫn lộ trình đường vào hiện tại</option>
@@ -742,13 +754,13 @@ export function AIStudioModal({
 
                   {voiceScope === 'block' && (
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="hb-eyebrow mb-1.5 block text-[var(--hb-ink-soft)]">
                         Chọn khối nhà
                       </label>
                       <select
                         value={voiceBlockId}
                         onChange={(e) => setVoiceBlockId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-900 dark:text-white"
+                        className="hb-input"
                       >
                         {HOSPITAL_BLOCKS.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -760,49 +772,51 @@ export function AIStudioModal({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  disabled={voiceLoading}
-                  onClick={handleGenerateVoice}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  {voiceLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Volume2 className="h-3.5 w-3.5" />
-                  )}
-                  {voiceLoading ? 'Đang tạo giọng nói AI...' : 'Tạo & Nghe Thuyết minh AI'}
-                </button>
-              </div>
+                <div className="border-t border-[var(--hb-line)] pt-3.5">
+                  <button
+                    type="button"
+                    disabled={voiceLoading}
+                    onClick={handleGenerateVoice}
+                    className="hb-btn hb-btn-primary px-4 py-2"
+                  >
+                    {voiceLoading ? (
+                      <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Volume2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    )}
+                    {voiceLoading ? 'Đang tạo giọng nói AI...' : 'Tạo & Nghe Thuyết minh AI'}
+                  </button>
+                </div>
+              </section>
 
               {voiceError && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+                <div className="hb-notice hb-notice-gold text-xs leading-relaxed">
                   {voiceError}
                 </div>
               )}
 
               {voiceScript && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <section className="hb-sheet-flat space-y-3 p-4 sm:p-5">
+                  <div className="hb-eyebrow">
                     Lời thuyết minh:
                   </div>
-                  <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+                  <p className="hb-selectable border-l-2 border-[var(--hb-line-strong)] pl-3 text-[13px] leading-relaxed text-[var(--hb-ink)]">
                     {voiceScript}
                   </p>
                   {voiceAudioUrl && (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
-                      <audio controls autoPlay src={voiceAudioUrl} className="w-full h-10" />
+                    <div className="flex flex-col gap-2.5 border-t border-[var(--hb-line)] pt-3.5 sm:flex-row sm:items-center">
+                      <audio controls autoPlay src={voiceAudioUrl} className="h-10 w-full" />
                       <a
                         href={voiceAudioUrl}
                         download="thuyet-minh-bvdk-hoa-binh.wav"
-                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
+                        className="hb-btn hb-btn-ghost shrink-0 justify-center px-3 py-2"
                       >
-                        <Download className="h-3.5 w-3.5" />
+                        <Download aria-hidden="true" className="h-3.5 w-3.5" />
                         Tải WAV
                       </a>
                     </div>
                   )}
-                </div>
+                </section>
               )}
             </div>
           )}

@@ -77,41 +77,54 @@ export function DepartmentSearchModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="directory-search-title"
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-xs sm:p-4"
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(8,20,17,0.64)] p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/60 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95"
+        className="hb-sheet flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden sm:max-h-[86vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <h2 id="directory-search-title" className="sr-only">
-            Tra cứu khoa phòng và khối nhà
-          </h2>
-          <input
-            type="search"
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Tìm khoa phòng hoặc khối nhà"
-            placeholder="Gõ tên khoa hoặc mã tòa nhà (không cần dấu: tim mach, rang ham mat, B8...)"
-            className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none dark:text-white dark:placeholder:text-slate-400"
-          />
+        {/* Dòng chạy đầu trang — như đầu trang của một cuốn sổ tay */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t-[3px] border-t-[var(--hb-brand)] border-b border-b-[var(--hb-line)] bg-[var(--hb-surface-2)] px-4 py-2 sm:px-5">
+          <span className="hb-eyebrow truncate text-[var(--hb-ink-soft)]">Sổ tay chỉ dẫn · Hòa Bình</span>
+          <span className="hb-eyebrow shrink-0 tabular-nums">Mục 01</span>
+        </div>
+
+        <div className="flex shrink-0 items-start justify-between gap-3 px-4 pb-4 pt-4 sm:px-5 sm:pb-5 sm:pt-5">
+          <div className="min-w-0 flex-1">
+            <h2 id="directory-search-title" className="hb-title text-[23px] leading-[1.15] sm:text-[27px]">
+              Tra cứu khoa phòng và khối nhà
+            </h2>
+            <div className="relative mt-3">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[var(--hb-brand)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Tìm khoa phòng hoặc khối nhà"
+                placeholder="Gõ tên khoa hoặc mã tòa nhà (không cần dấu: tim mach, rang ham mat, B8...)"
+                className="hb-input min-h-12 py-3 pl-11 pr-3 text-[15px] leading-snug sm:text-base"
+              />
+            </div>
+          </div>
           <button
             type="button"
             aria-label="Đóng cửa sổ tra cứu"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-[var(--hb-line-strong)] text-[var(--hb-ink-soft)] transition-colors hover:bg-[var(--hb-surface-2)] hover:text-[var(--hb-ink)]"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
         </div>
 
         <div
           role="group"
           aria-label="Lọc theo loại khối"
-          className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200/80 px-4 py-2 dark:border-slate-800"
+          className="hb-scroll flex shrink-0 items-center gap-2 overflow-x-auto border-y border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-4 py-2.5 sm:px-5"
         >
           {CATEGORY_FILTERS.map(({ key, label }) => (
             <button
@@ -119,11 +132,7 @@ export function DepartmentSearchModal({
               type="button"
               aria-pressed={catFilter === key}
               onClick={() => setCatFilter(key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                catFilter === key
-                  ? 'bg-slate-900 text-white dark:bg-sky-600'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
+              className="hb-chip min-h-11 shrink-0 px-3 text-[12.5px] sm:min-h-9"
             >
               {label}
             </button>
@@ -132,16 +141,14 @@ export function DepartmentSearchModal({
 
         <div className="hb-scroll flex-1 overflow-y-auto">
           {!query.trim() && (
-            <div className="border-b border-slate-100 px-4 py-2.5 dark:border-slate-800">
-              <span className="mr-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                Gợi ý:
-              </span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-[var(--hb-line)] px-4 py-3 sm:px-5">
+              <span className="hb-eyebrow mr-1 text-[var(--hb-ink-soft)]">Gợi ý:</span>
               {SUGGESTED_QUERIES.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setQuery(s)}
-                  className="mb-1 mr-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="hb-chip min-h-10 px-2.5 text-[12px] font-medium sm:min-h-8"
                 >
                   {s}
                 </button>
@@ -150,11 +157,12 @@ export function DepartmentSearchModal({
           )}
 
           {hits.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              <p>
+            <div className="px-6 py-12 text-center">
+              <div aria-hidden="true" className="mx-auto mb-4 h-px w-12 bg-[var(--hb-line-strong)]" />
+              <p className="hb-serif mx-auto max-w-md text-[18px] leading-snug text-[var(--hb-ink)] sm:text-[20px]">
                 Không tìm thấy khoa phòng hoặc khối nhà phù hợp với &ldquo;{query}&rdquo;.
               </p>
-              <p className="mt-1.5 text-xs">
+              <p className="mx-auto mt-3 max-w-md text-[13px] leading-relaxed hb-muted">
                 Thử gõ ngắn hơn (ví dụ &ldquo;tim&rdquo;, &ldquo;nhi&rdquo;, &ldquo;xet nghiem&rdquo;) hoặc chọn một gợi ý ở trên.
               </p>
             </div>
@@ -162,36 +170,38 @@ export function DepartmentSearchModal({
             <div aria-live="polite" aria-atomic="false">
               {departmentHits.length > 0 && (
                 <div>
-                  <div className="sticky top-0 z-10 bg-white/95 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 backdrop-blur dark:bg-slate-900/95 dark:text-slate-400">
-                    Khoa / phòng ban ({departmentHits.length})
+                  <div className="sticky top-0 z-10 border-b border-[var(--hb-line-strong)] bg-[var(--hb-surface-2)] px-4 py-2 sm:px-5">
+                    <div className="hb-rule-label text-[11px] text-[var(--hb-ink-soft)]">
+                      Khoa / phòng ban ({departmentHits.length})
+                    </div>
                   </div>
-                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <ul>
                     {departmentHits.map((hit) => {
                       const dept = hit.department;
                       return (
                         <li
                           key={`${dept.blockId}-${dept.name}`}
-                          className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                          className="group flex flex-col gap-2.5 border-b border-[var(--hb-line)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--hb-surface-2)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                         >
                           <button
                             type="button"
                             onClick={() => handleSelectDepartment(hit)}
-                            className="min-w-0 flex-1 text-left"
+                            className="min-w-0 flex-1 rounded-[2px] text-left"
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-sm font-bold text-rose-600 dark:text-rose-400">
+                            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                              <span className="shrink-0 font-mono text-[13px] font-bold tracking-wide text-[var(--hb-accent)]">
                                 {dept.blockCode}
                               </span>
-                              <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                              <span className="hb-title text-[16px] leading-snug transition-colors group-hover:text-[var(--hb-brand)] sm:text-[17px]">
                                 {dept.name}
                               </span>
-                            </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              <span className="truncate">
+                            </span>
+                            <span className="mt-1 flex items-start gap-1.5 text-[12.5px] leading-snug hb-muted">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>
                                 {dept.floorLabel} · {dept.blockName}
                               </span>
-                            </div>
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -199,9 +209,9 @@ export function DepartmentSearchModal({
                               onRouteToBlock(dept.blockId);
                               onClose();
                             }}
-                            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 text-xs font-semibold whitespace-nowrap text-sky-800 hover:bg-sky-100 dark:bg-sky-950/70 dark:text-sky-300 dark:hover:bg-sky-900/70"
+                            className="hb-btn hb-btn-ghost min-h-11 shrink-0 gap-1.5 self-start px-3.5 text-[13px] sm:self-center"
                           >
-                            <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Navigation className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                             Đường vào
                           </button>
                         </li>
@@ -213,15 +223,17 @@ export function DepartmentSearchModal({
 
               {blockHits.length > 0 && (
                 <div>
-                  <div className="sticky top-0 z-10 bg-white/95 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 backdrop-blur dark:bg-slate-900/95 dark:text-slate-400">
-                    Khối nhà ({blockHits.length})
+                  <div className="sticky top-0 z-10 border-b border-[var(--hb-line-strong)] bg-[var(--hb-surface-2)] px-4 py-2 sm:px-5">
+                    <div className="hb-rule-label text-[11px] text-[var(--hb-ink-soft)]">
+                      Khối nhà ({blockHits.length})
+                    </div>
                   </div>
-                  <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <ul>
                     {blockHits.map((hit) =>
                       hit.kind === 'block' ? (
                         <li
                           key={hit.block.id}
-                          className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                          className="group flex flex-col gap-2.5 border-b border-[var(--hb-line)] px-4 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--hb-surface-2)] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                         >
                           <button
                             type="button"
@@ -229,25 +241,25 @@ export function DepartmentSearchModal({
                               onSelectBlock(hit.block.id);
                               onClose();
                             }}
-                            className="min-w-0 flex-1 text-left"
+                            className="min-w-0 flex-1 rounded-[2px] text-left"
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-sm font-bold text-rose-600 dark:text-rose-400">
+                            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                              <span className="shrink-0 font-mono text-[13px] font-bold tracking-wide text-[var(--hb-accent)]">
                                 {hit.block.code}
                               </span>
-                              <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                              <span className="hb-title text-[16px] leading-snug transition-colors group-hover:text-[var(--hb-brand)] sm:text-[17px]">
                                 {hit.block.name}
                               </span>
-                              <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                              <span className="whitespace-nowrap font-mono text-[11px] font-semibold uppercase tracking-[0.06em] hb-muted">
                                 · {hit.block.floors} tầng
                               </span>
-                            </div>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                              <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              <span className="truncate">
+                            </span>
+                            <span className="mt-1 flex items-start gap-1.5 text-[12.5px] leading-snug hb-muted">
+                              <Building2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>
                                 {CATEGORY_LABELS[hit.block.category]} · {hit.block.summary}
                               </span>
-                            </div>
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -255,9 +267,9 @@ export function DepartmentSearchModal({
                               onRouteToBlock(hit.block.id);
                               onClose();
                             }}
-                            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-sky-800 hover:bg-sky-100 dark:bg-sky-950/70 dark:text-sky-300 dark:hover:bg-sky-900/70"
+                            className="hb-btn hb-btn-ghost min-h-11 shrink-0 gap-1.5 self-start px-3.5 text-[13px] sm:self-center"
                           >
-                            <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Navigation className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                             Đường vào
                           </button>
                         </li>
@@ -270,14 +282,12 @@ export function DepartmentSearchModal({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-          <span className="flex items-center gap-1">
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        <div className="hb-panel-foot flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <span className="flex items-center gap-2 text-[12px] leading-snug hb-muted">
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Tìm được 45 khoa phòng chính thức và 33 khối nhà
           </span>
-          <kbd className="rounded border border-slate-300 px-1.5 py-0.5 font-mono text-[10px] dark:border-slate-600">
-            Esc
-          </kbd>
+          <kbd className="hb-kbd shrink-0">Esc</kbd>
         </div>
       </div>
     </div>

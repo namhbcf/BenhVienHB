@@ -91,7 +91,10 @@ if (useSwiftShader) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     expect((await webglDialog.count()) === 0, 'Escape đóng được popup WebGL');
-    expect((await page.getByText('Mô hình 3D cần WebGL').count()) > 0, 'sau khi đóng popup vẫn có thẻ mở lại bản 3D');
+    expect(
+      (await page.getByText('Cần bật WebGL để xem bản 3D').count()) > 0,
+      'sau khi đóng popup vẫn có thẻ mở lại bản 3D',
+    );
   }
 }
 

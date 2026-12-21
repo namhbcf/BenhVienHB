@@ -111,6 +111,9 @@ function downloadTextFile(filename: string, content: string, mime: string): void
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+const FIELD_LABEL_CLASS = 'mb-1.5 block text-[13px] font-semibold leading-snug text-[var(--hb-ink)]';
+const FIELD_INPUT_CLASS = 'hb-input min-h-12 px-3 py-2.5 text-[15px] leading-snug';
+
 export function DigitalHealthModal({
   open,
   initialTab = 'booking',
@@ -270,21 +273,26 @@ export function DigitalHealthModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="digital-health-title"
-      className="fixed inset-0 z-[1060] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:p-4"
+      className="fixed inset-0 z-[1060] flex items-center justify-center bg-[rgba(8,20,17,0.64)] p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/60 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95"
+        className="hb-sheet flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden border-t-[3px] border-t-[var(--hb-brand)] sm:max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
-          <div>
-            <div className="text-xs font-semibold text-sky-700 dark:text-sky-400">
-              Tiện ích chuẩn bị đi khám · BHYT · Thanh toán
+        {/* ===== Đầu trang ===== */}
+        <div className="flex shrink-0 items-start justify-between gap-3 px-4 pb-3.5 pt-4 sm:px-6 sm:pb-4 sm:pt-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="font-mono text-[11px] font-bold tracking-[0.16em] text-[var(--hb-accent)]">MỤC 02</span>
+              <span className="h-px w-5 bg-[var(--hb-line-strong)]" aria-hidden="true" />
+              <span className="hb-eyebrow text-[11px] leading-snug text-[var(--hb-ink-soft)]">
+                Tiện ích chuẩn bị đi khám · BHYT · Thanh toán
+              </span>
             </div>
             <h2
               id="digital-health-title"
-              className="mt-0.5 text-base font-bold text-slate-900 dark:text-white sm:text-lg"
+              className="hb-title mt-2 text-[23px] leading-[1.15] sm:text-[28px]"
             >
               Chuẩn bị đi khám &amp; Tiện ích bệnh nhân
             </h2>
@@ -294,16 +302,17 @@ export function DigitalHealthModal({
             type="button"
             aria-label="Đóng cửa sổ tiện ích bệnh nhân"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-[var(--hb-line-strong)] text-[var(--hb-ink-soft)] transition-colors hover:bg-[var(--hb-surface-2)] hover:text-[var(--hb-ink)]"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <X className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
         </div>
 
+        {/* ===== Các tab ===== */}
         <div
           role="tablist"
           aria-label="Các tab tiện ích"
-          className="flex flex-wrap items-center gap-1 border-b border-slate-200/80 bg-slate-50/80 px-5 py-2 dark:border-slate-800 dark:bg-slate-950/60"
+          className="hb-scroll flex shrink-0 items-center overflow-x-auto border-y border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-4 sm:px-6"
         >
           {(
             [
@@ -321,13 +330,9 @@ export function DigitalHealthModal({
               aria-controls={`panel-${id}`}
               id={`tab-${id}`}
               onClick={() => setTab(id)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-                tab === id
-                  ? 'bg-slate-900 text-white dark:bg-sky-600'
-                  : 'text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
+              className="hb-tab min-h-11 shrink-0 gap-1.5 px-1 text-[13px] last:mr-0"
             >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -337,18 +342,18 @@ export function DigitalHealthModal({
           id={`panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="hb-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4"
+          className="hb-scroll hb-selectable flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5"
         >
           {tab === 'booking' && (
             <>
-              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="hb-notice hb-notice-gold flex items-start gap-2.5 text-[13px] leading-relaxed">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-gold)]" aria-hidden="true" />
                 <div>
-                  <strong>Đây là phiếu chuẩn bị và dẫn đường, không phải lịch hẹn đã xác nhận.</strong>{' '}
+                  <strong className="font-semibold">Đây là phiếu chuẩn bị và dẫn đường, không phải lịch hẹn đã xác nhận.</strong>{' '}
                   Trang web chưa kết nối hệ thống đặt khám của bệnh viện. Vui lòng gọi{' '}
                   <a
                     href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
-                    className="font-bold underline"
+                    className="hb-link font-bold whitespace-nowrap"
                   >
                     {HOSPITAL_PROFILE_2026.hotline}
                   </a>{' '}
@@ -357,20 +362,17 @@ export function DigitalHealthModal({
               </div>
 
               {!ticket ? (
-                <form onSubmit={handleSubmitBooking} noValidate className="space-y-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <form onSubmit={handleSubmitBooking} noValidate className="space-y-4">
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
                     <div>
-                      <label
-                        htmlFor="booking-block"
-                        className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                      >
+                      <label htmlFor="booking-block" className={FIELD_LABEL_CLASS}>
                         Khối nhà / Chuyên khoa dự kiến
                       </label>
                       <select
                         id="booking-block"
                         value={selectedBlockId}
                         onChange={(e) => setSelectedBlockId(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-sky-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className={`${FIELD_INPUT_CLASS} font-medium`}
                       >
                         {BOOKABLE_BLOCKS.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -381,18 +383,14 @@ export function DigitalHealthModal({
                     </div>
 
                     <div>
-                      <span className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        Hình thức định danh
-                      </span>
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <span className={FIELD_LABEL_CLASS}>Hình thức định danh</span>
+                      <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           aria-pressed={idMode === 'vneid'}
                           onClick={() => setIdMode('vneid')}
-                          className={`rounded-xl border py-2.5 text-xs font-semibold transition-colors ${
-                            idMode === 'vneid'
-                              ? 'border-sky-700 bg-sky-700 text-white'
-                              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          className={`hb-btn min-h-12 px-3 text-[14px] ${
+                            idMode === 'vneid' ? 'hb-btn-primary' : 'hb-btn-ghost'
                           }`}
                         >
                           VNeID / CCCD
@@ -401,10 +399,8 @@ export function DigitalHealthModal({
                           type="button"
                           aria-pressed={idMode === 'bhyt'}
                           onClick={() => setIdMode('bhyt')}
-                          className={`rounded-xl border py-2.5 text-xs font-semibold transition-colors ${
-                            idMode === 'bhyt'
-                              ? 'border-emerald-700 bg-emerald-700 text-white'
-                              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          className={`hb-btn min-h-12 px-3 text-[14px] ${
+                            idMode === 'bhyt' ? 'hb-btn-primary' : 'hb-btn-ghost'
                           }`}
                         >
                           BHYT / VssID
@@ -413,10 +409,7 @@ export function DigitalHealthModal({
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="booking-name"
-                        className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                      >
+                      <label htmlFor="booking-name" className={FIELD_LABEL_CLASS}>
                         Họ và tên người khám
                       </label>
                       <input
@@ -428,17 +421,13 @@ export function DigitalHealthModal({
                         autoComplete="name"
                         aria-invalid={Boolean(showError('patientName'))}
                         aria-describedby={showError('patientName') ? 'booking-name-error' : undefined}
-                        className={`w-full rounded-xl border px-3 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 ${
-                          showError('patientName')
-                            ? 'border-rose-500 dark:border-rose-500'
-                            : 'border-slate-300 dark:border-slate-700'
-                        }`}
+                        className={FIELD_INPUT_CLASS}
                       />
                       {showError('patientName') && (
                         <p
                           id="booking-name-error"
                           role="alert"
-                          className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                          className="mt-1.5 text-[12px] font-medium leading-snug text-[var(--hb-accent)]"
                         >
                           {showError('patientName')}
                         </p>
@@ -446,10 +435,7 @@ export function DigitalHealthModal({
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="booking-phone"
-                        className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                      >
+                      <label htmlFor="booking-phone" className={FIELD_LABEL_CLASS}>
                         Số điện thoại liên hệ
                       </label>
                       <input
@@ -462,17 +448,13 @@ export function DigitalHealthModal({
                         autoComplete="tel"
                         aria-invalid={Boolean(showError('patientPhone'))}
                         aria-describedby={showError('patientPhone') ? 'booking-phone-error' : undefined}
-                        className={`w-full rounded-xl border px-3 py-2.5 text-xs text-slate-900 placeholder:text-slate-500 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 ${
-                          showError('patientPhone')
-                            ? 'border-rose-500 dark:border-rose-500'
-                            : 'border-slate-300 dark:border-slate-700'
-                        }`}
+                        className={FIELD_INPUT_CLASS}
                       />
                       {showError('patientPhone') && (
                         <p
                           id="booking-phone-error"
                           role="alert"
-                          className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                          className="mt-1.5 text-[12px] font-medium leading-snug text-[var(--hb-accent)]"
                         >
                           {showError('patientPhone')}
                         </p>
@@ -480,10 +462,7 @@ export function DigitalHealthModal({
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="booking-date"
-                        className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                      >
+                      <label htmlFor="booking-date" className={FIELD_LABEL_CLASS}>
                         Ngày dự kiến đến khám
                       </label>
                       <input
@@ -495,20 +474,16 @@ export function DigitalHealthModal({
                         onChange={(e) => setVisitDate(e.target.value)}
                         aria-invalid={Boolean(showError('visitDate'))}
                         aria-describedby={showError('visitDate') ? 'booking-date-error' : 'booking-date-hint'}
-                        className={`w-full rounded-xl border px-3 py-2.5 text-xs text-slate-900 dark:bg-slate-800 dark:text-slate-100 ${
-                          showError('visitDate')
-                            ? 'border-rose-500 dark:border-rose-500'
-                            : 'border-slate-300 dark:border-slate-700'
-                        }`}
+                        className={`${FIELD_INPUT_CLASS} font-medium tabular-nums`}
                       />
-                      <p id="booking-date-hint" className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      <p id="booking-date-hint" className="mt-1.5 text-[12px] leading-snug hb-muted">
                         Chọn trong vòng 60 ngày tới (giờ Việt Nam).
                       </p>
                       {showError('visitDate') && (
                         <p
                           id="booking-date-error"
                           role="alert"
-                          className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                          className="mt-1.5 text-[12px] font-medium leading-snug text-[var(--hb-accent)]"
                         >
                           {showError('visitDate')}
                         </p>
@@ -516,17 +491,14 @@ export function DigitalHealthModal({
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="booking-slot"
-                        className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200"
-                      >
+                      <label htmlFor="booking-slot" className={FIELD_LABEL_CLASS}>
                         Khung giờ ưu tiên
                       </label>
                       <select
                         id="booking-slot"
                         value={timeSlot}
                         onChange={(e) => setTimeSlot(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-900 focus:border-sky-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className={`${FIELD_INPUT_CLASS} font-medium`}
                       >
                         {APPOINTMENT_TIME_SLOTS.map((slot) => (
                           <option key={slot} value={slot}>
@@ -537,109 +509,111 @@ export function DigitalHealthModal({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hb-line)] pt-4">
                     <a
                       href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
-                      className="text-[11px] font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                      className="hb-link inline-flex min-h-11 items-center gap-1.5 text-[13px] leading-snug"
                     >
+                      <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       Gọi tổng đài để đặt lịch thật: {HOSPITAL_PROFILE_2026.hotline}
                     </a>
-                    <button
-                      type="submit"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-sky-800"
-                    >
-                      <CalendarCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <button type="submit" className="hb-btn hb-btn-primary min-h-12 px-5 text-[14px]">
+                      <CalendarCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                       Tạo phiếu chuẩn bị đi khám
                     </button>
                   </div>
                 </form>
               ) : (
-                <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800/70 dark:bg-emerald-950/35">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2">
+                <div className="space-y-3 rounded-[4px] border border-[var(--hb-line-strong)] bg-[var(--hb-surface)]">
+                  <div className="flex items-start justify-between gap-3 rounded-t-[3px] border-b border-[var(--hb-line)] bg-[var(--hb-ok-soft)] px-4 py-3.5">
+                    <div className="flex items-start gap-2.5">
                       <CheckCircle2
-                        className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        className="mt-0.5 h-5 w-5 shrink-0 text-[var(--hb-ok)]"
                         aria-hidden="true"
                       />
                       <div>
-                        <div className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
+                        <div className="hb-title text-[17px] leading-snug">
                           Đã tạo phiếu chuẩn bị đi khám
                         </div>
-                        <div className="text-[11px] text-emerald-800 dark:text-emerald-400">
+                        <div className="mt-0.5 text-[12px] font-medium leading-snug text-[var(--hb-ink-soft)]">
                           Lưu trên thiết bị này · Không phải lịch hẹn đã xác nhận
                         </div>
                       </div>
                     </div>
-                    <span className="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-white dark:bg-emerald-600">
+                    <span className="shrink-0 rounded-[3px] border border-[var(--hb-line-strong)] bg-[var(--hb-surface)] px-2.5 py-1.5 font-mono text-[16px] font-bold leading-none tabular-nums text-[var(--hb-ink)]">
                       {ticket.queueNumber}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-white/90 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/90 sm:grid-cols-2">
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Người khám</div>
-                      <div className="font-bold text-slate-900 dark:text-white">{ticket.name}</div>
+                  <div className="mx-4 grid grid-cols-1 gap-x-5 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-3.5 text-[13px] sm:grid-cols-2">
+                    <div className="border-b border-[var(--hb-line)] py-2.5">
+                      <div className="hb-eyebrow text-[11px]">Người khám</div>
+                      <div className="mt-0.5 text-[14px] font-semibold leading-snug text-[var(--hb-ink)]">
+                        {ticket.name}
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Mã phiếu</div>
-                      <div className="font-mono font-bold text-sky-700 dark:text-sky-400">{ticket.code}</div>
+                    <div className="border-b border-[var(--hb-line)] py-2.5 sm:border-l sm:border-l-[var(--hb-line)] sm:pl-4">
+                      <div className="hb-eyebrow text-[11px]">Mã phiếu</div>
+                      <div className="mt-0.5 font-mono text-[14px] font-bold leading-snug text-[var(--hb-brand)]">
+                        {ticket.code}
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Điểm tiếp đón</div>
-                      <div className="font-bold text-slate-900 dark:text-white">
+                    <div className="border-b border-[var(--hb-line)] py-2.5 sm:border-b-0">
+                      <div className="hb-eyebrow text-[11px]">Điểm tiếp đón</div>
+                      <div className="mt-0.5 text-[14px] font-semibold leading-snug text-[var(--hb-ink)]">
                         {ticket.blockCode} · {ticket.blockName}
                       </div>
                     </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Thời gian &amp; Cổng vào</div>
-                      <div className="font-semibold tabular-nums text-slate-900 dark:text-white">
+                    <div className="py-2.5 sm:border-l sm:border-l-[var(--hb-line)] sm:pl-4">
+                      <div className="hb-eyebrow text-[11px]">Thời gian &amp; Cổng vào</div>
+                      <div className="mt-0.5 text-[14px] font-semibold leading-snug tabular-nums text-[var(--hb-ink)]">
                         {formatVietnameseDate(ticket.date)} ({ticket.slot}) · {ticket.gateName}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="flex flex-col gap-3 px-4 sm:flex-row sm:items-center">
                     <svg
                       viewBox="0 0 108 108"
-                      className="h-24 w-24 shrink-0 self-center rounded-lg border border-slate-200 bg-white p-1.5 dark:border-slate-700"
+                      className="h-24 w-24 shrink-0 self-center rounded-[3px] border border-[var(--hb-line)] bg-[#ffffff] p-1.5"
                       role="img"
                       aria-label={`Mã tham chiếu của phiếu ${ticket.code}`}
                     >
                       <rect width="108" height="108" fill="#ffffff" />
-                      <path d={buildTicketQrPath(ticket.code, 25, 4)} fill="#0f172a" />
+                      <path d={buildTicketQrPath(ticket.code, 25, 4)} fill="#14231f" />
                     </svg>
-                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                      Mã tham chiếu giúp bạn đối chiếu khi gọi tổng đài. Mã này <strong>không quét được</strong> tại
+                    <p className="text-[12.5px] leading-relaxed hb-soft">
+                      Mã tham chiếu giúp bạn đối chiếu khi gọi tổng đài. Mã này <strong className="font-semibold text-[var(--hb-ink)]">không quét được</strong> tại
                       Kiosk — Kiosk dùng mã do bệnh viện cấp khi bạn đến.
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 px-4">
                     <button
                       type="button"
                       onClick={() => {
                         onRouteToBlock(ticket.blockId);
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-700"
+                      className="hb-btn hb-btn-primary min-h-12 px-4 text-[14px]"
                     >
-                      <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Navigation className="h-4 w-4 shrink-0" aria-hidden="true" />
                       Dẫn đường 3D tới {ticket.blockCode}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDownloadIcs(ticket)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                      className="hb-btn hb-btn-ghost min-h-12 px-3.5 text-[14px]"
                     >
-                      <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <CalendarPlus className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                       Thêm vào lịch (.ics)
                     </button>
                     <button
                       type="button"
                       onClick={() => handleCopy('ticket', ticketText(ticket))}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                      className="hb-btn hb-btn-ghost min-h-12 px-3.5 text-[14px]"
                     >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Copy className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                       {copiedKey === 'ticket' ? 'Đã sao chép!' : 'Sao chép phiếu'}
                     </button>
                     <button
@@ -648,24 +622,27 @@ export function DigitalHealthModal({
                         setTicket(null);
                         setSubmitted(false);
                       }}
-                      className="px-2 py-2.5 text-xs font-semibold text-slate-600 hover:underline dark:text-slate-300"
+                      className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold text-[var(--hb-brand)] underline-offset-4 hover:underline"
                     >
                       Tạo phiếu khác
                     </button>
                   </div>
 
                   {copyError && (
-                    <p role="alert" className="flex items-start gap-1.5 text-[11px] text-rose-700 dark:text-rose-400">
+                    <p
+                      role="alert"
+                      className="mx-4 flex items-start gap-1.5 text-[12px] leading-snug text-[var(--hb-accent)]"
+                    >
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       {copyError}
                     </p>
                   )}
 
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                  <div className="rounded-b-[3px] border-l-[3px] border-t border-t-[var(--hb-line)] border-l-[var(--hb-gold)] bg-[var(--hb-gold-soft)] px-4 py-3 text-[13px] leading-relaxed">
                     Nhớ gọi{' '}
                     <a
                       href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
-                      className="font-bold underline"
+                      className="hb-link font-bold whitespace-nowrap"
                     >
                       {HOSPITAL_PROFILE_2026.hotline}
                     </a>{' '}
@@ -675,24 +652,24 @@ export function DigitalHealthModal({
               )}
 
               {storedTickets.length > 0 && !ticket && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="hb-inset px-3.5 py-3">
+                  <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-[var(--hb-ink-soft)]">
+                    <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     Phiếu đã lưu trên thiết bị ({storedTickets.length})
                   </div>
-                  <ul className="space-y-1">
+                  <ul className="divide-y divide-[var(--hb-line)]">
                     {storedTickets.slice(0, 4).map((t) => (
                       <li
                         key={t.code}
-                        className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300"
+                        className="flex items-center justify-between gap-2 py-1.5 text-[13px] text-[var(--hb-ink-soft)]"
                       >
-                        <span className="truncate">
+                        <span className="min-w-0 truncate">
                           {formatVietnameseDate(t.date)} · {t.blockCode} · {t.name}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleDownloadIcs(t)}
-                          className="shrink-0 font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                          className="hb-btn hb-btn-ghost min-h-10 shrink-0 px-2.5 text-[12px]"
                         >
                           .ics
                         </button>
@@ -705,38 +682,48 @@ export function DigitalHealthModal({
           )}
 
           {tab === 'bhyt' && (
-            <div className="space-y-3.5">
-              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-800/60">
-                <div className="font-bold text-slate-900 dark:text-white">
+            <div className="space-y-4">
+              <div className="hb-inset space-y-3 p-4">
+                <div className="hb-title text-[19px] leading-snug">
                   Tra cứu giá trị sử dụng thẻ BHYT &amp; Bảo lãnh viện phí Bảo Việt
                 </div>
-                <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="text-[13.5px] leading-relaxed hb-soft">
                   Bệnh viện Đa khoa Hòa Bình tiếp nhận khám chữa bệnh BHYT liên thông toàn quốc bằng{' '}
-                  <strong>CCCD gắn chip</strong>, ứng dụng <strong>VNeID mức 2</strong>,{' '}
-                  <strong>VssID</strong> và hỗ trợ bảo lãnh trực tiếp cho khách hàng{' '}
-                  <strong>Bảo hiểm Bảo Việt</strong>.
+                  <strong className="font-semibold text-[var(--hb-ink)]">CCCD gắn chip</strong>, ứng dụng{' '}
+                  <strong className="font-semibold text-[var(--hb-ink)]">VNeID mức 2</strong>,{' '}
+                  <strong className="font-semibold text-[var(--hb-ink)]">VssID</strong> và hỗ trợ bảo lãnh trực tiếp cho khách hàng{' '}
+                  <strong className="font-semibold text-[var(--hb-ink)]">Bảo hiểm Bảo Việt</strong>.
                 </p>
-                <ul className="space-y-1.5 pt-1 text-slate-700 dark:text-slate-200">
-                  <li>1. Chuẩn bị mã số BHXH (10 chữ số) hoặc CCCD gắn chip còn hiệu lực.</li>
-                  <li>
-                    2. Khám BHYT thông thường đi thẳng vào <strong>Nhà A2 (Khoa Khám bệnh)</strong>{' '}
-                    qua Cổng số 1.
+                <ul className="space-y-2 border-t border-[var(--hb-line)] pt-3 text-[13.5px] leading-relaxed text-[var(--hb-ink)]">
+                  <li className="flex items-start gap-2">
+                    <span className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[var(--hb-accent)]" aria-hidden="true" />
+                    <span>1. Chuẩn bị mã số BHXH (10 chữ số) hoặc CCCD gắn chip còn hiệu lực.</span>
                   </li>
-                  <li>
-                    3. Cấp cứu 24/7 (không cần giấy chuyển tuyến) rẽ trái ngay Cổng 1 vào{' '}
-                    <strong>Nhà B4</strong>.
+                  <li className="flex items-start gap-2">
+                    <span className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[var(--hb-accent)]" aria-hidden="true" />
+                    <span>
+                      2. Khám BHYT thông thường đi thẳng vào <strong className="font-semibold">Nhà A2 (Khoa Khám bệnh)</strong>{' '}
+                      qua Cổng số 1.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[var(--hb-accent)]" aria-hidden="true" />
+                    <span>
+                      3. Cấp cứu 24/7 (không cần giấy chuyển tuyến) rẽ trái ngay Cổng 1 vào{' '}
+                      <strong className="font-semibold">Nhà B4</strong>.
+                    </span>
                   </li>
                 </ul>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2.5">
                 <a
                   href="https://baohiemxahoi.gov.vn/tracuu/Pages/tra-cuu-thoi-han-su-dung-the-bhyt.aspx"
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-sky-800"
+                  className="hb-btn hb-btn-primary min-h-12 px-4 text-[13.5px]"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Mở Cổng tra cứu BHYT (BHXH Việt Nam)
                 </a>
                 <button
@@ -745,9 +732,9 @@ export function DigitalHealthModal({
                     onRouteToBlock('A2');
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                  className="hb-btn hb-btn-ghost min-h-12 px-4 text-[13.5px]"
                 >
-                  <Navigation className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+                  <Navigation className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                   Dẫn đường 3D tới quầy BHYT (Nhà A2)
                 </button>
               </div>
@@ -755,44 +742,47 @@ export function DigitalHealthModal({
           )}
 
           {tab === 'zalo' && (
-            <div className="space-y-3.5">
-              <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-xs dark:border-sky-900/70 dark:bg-sky-950/35">
-                <div className="font-bold text-sky-950 dark:text-sky-200">
-                  Kênh hỗ trợ bệnh nhân &amp; nhận kết quả
+            <div className="space-y-4">
+              <div className="hb-inset space-y-3 p-4">
+                <div className="flex items-start gap-2.5">
+                  <MessageCircle className="mt-1 h-5 w-5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+                  <div className="hb-title text-[19px] leading-snug">
+                    Kênh hỗ trợ bệnh nhân &amp; nhận kết quả
+                  </div>
                 </div>
-                <p className="leading-relaxed text-slate-700 dark:text-slate-300">
+                <p className="text-[13.5px] leading-relaxed hb-soft">
                   Trang web chưa kết nối Zalo OA hay hệ thống trả kết quả xét nghiệm. Để hỏi lịch trực,
                   nhận số thứ tự hoặc hỏi kết quả, vui lòng gọi tổng đài hoặc tra cứu trên cổng thông tin
                   điện tử của bệnh viện.
                 </p>
-                <div className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
                   <a
                     href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
-                    className="flex items-center justify-between rounded-xl border border-emerald-200 bg-white p-3 transition-colors hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:hover:bg-emerald-950/40"
+                    className="group flex min-h-16 items-center justify-between gap-3 rounded-[3px] border border-[var(--hb-line-strong)] bg-[var(--hb-surface)] p-3.5 transition-colors hover:border-[var(--hb-brand)] hover:bg-[var(--hb-surface-2)]"
                   >
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Tổng đài bệnh viện</div>
-                      <div className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                    <span className="min-w-0">
+                      <span className="hb-eyebrow block text-[11px]">Tổng đài bệnh viện</span>
+                      <span className="mt-1 block font-mono text-[18px] font-bold leading-none tabular-nums text-[var(--hb-brand)]">
                         {HOSPITAL_PROFILE_2026.hotline}
-                      </div>
-                    </div>
-                    <Phone className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                      </span>
+                    </span>
+                    <Phone className="h-5 w-5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                   </a>
                   <a
                     href={HOSPITAL_PROFILE_2026.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center justify-between rounded-xl border border-sky-200 bg-white p-3 transition-colors hover:bg-sky-50 dark:border-sky-800 dark:bg-slate-900 dark:hover:bg-sky-950/40"
+                    className="group flex min-h-16 items-center justify-between gap-3 rounded-[3px] border border-[var(--hb-line-strong)] bg-[var(--hb-surface)] p-3.5 transition-colors hover:border-[var(--hb-brand)] hover:bg-[var(--hb-surface-2)]"
                   >
-                    <div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="min-w-0">
+                      <span className="hb-eyebrow block text-[11px]">
                         Cổng thông tin điện tử
-                      </div>
-                      <div className="text-xs font-bold text-sky-700 dark:text-sky-400">
+                      </span>
+                      <span className="mt-1 block text-[14px] font-semibold leading-snug text-[var(--hb-brand)] [overflow-wrap:anywhere]">
                         {HOSPITAL_PROFILE_2026.website.replace(/^https?:\/\//, '')}
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 text-sky-600" aria-hidden="true" />
+                      </span>
+                    </span>
+                    <ExternalLink className="h-5 w-5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                   </a>
                 </div>
               </div>
@@ -800,67 +790,86 @@ export function DigitalHealthModal({
           )}
 
           {tab === 'vietqr' && (
-            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_200px]">
-              <div className="space-y-3">
-                <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-[1fr_210px]">
+              <div className="space-y-4">
+                <div className="hb-notice hb-notice-gold flex items-start gap-2.5 text-[13px] leading-relaxed">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-gold)]" aria-hidden="true" />
                   <div>
-                    <strong>Hình minh họa — không dùng để thanh toán.</strong> Mức phí dưới đây chỉ mang
+                    <strong className="font-semibold">Hình minh họa — không dùng để thanh toán.</strong> Mức phí dưới đây chỉ mang
                     tính tham khảo cho quy trình quét mã tại quầy thu viện phí, không phải báo giá và không
                     phải mã QR thật của bệnh viện.
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="space-y-2">
+                  <div className="hb-eyebrow pb-1 text-[11px] leading-relaxed">
                     Chọn hạng mục để xem mức phí tham khảo:
                   </div>
-                  {VIETQR_PACKAGES.map((pkg) => (
-                    <button
-                      key={pkg.id}
-                      type="button"
-                      aria-pressed={selectedQrPkg === pkg.id}
-                      onClick={() => setSelectedQrPkg(pkg.id)}
-                      className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
-                        selectedQrPkg === pkg.id
-                          ? 'border-sky-600 bg-sky-50/90 text-slate-900 dark:bg-sky-950/60 dark:text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="truncate font-semibold">{pkg.label}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{pkg.counter}</div>
-                      </div>
-                      <span className="whitespace-nowrap font-mono font-bold tabular-nums text-sky-700 dark:text-sky-400">
-                        {pkg.amount}
-                      </span>
-                    </button>
-                  ))}
+                  {VIETQR_PACKAGES.map((pkg) => {
+                    const active = selectedQrPkg === pkg.id;
+                    return (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedQrPkg(pkg.id)}
+                        className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-[3px] border px-3.5 py-3 text-left transition-colors ${
+                          active
+                            ? 'border-[var(--hb-brand)] bg-[var(--hb-brand-soft)]'
+                            : 'border-[var(--hb-line)] bg-[var(--hb-surface)] hover:border-[var(--hb-line-strong)] hover:bg-[var(--hb-surface-2)]'
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-start gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border ${
+                              active ? 'border-[var(--hb-brand)]' : 'border-[var(--hb-line-strong)]'
+                            }`}
+                          >
+                            {active && <span className="h-2 w-2 rounded-[1px] bg-[var(--hb-brand)]" />}
+                          </span>
+                          <span className="min-w-0">
+                            <span
+                              className={`block text-[14px] font-semibold leading-snug ${
+                                active ? 'text-[var(--hb-ink)]' : 'text-[var(--hb-ink-soft)]'
+                              }`}
+                            >
+                              {pkg.label}
+                            </span>
+                            <span className="mt-0.5 block text-[12px] leading-snug hb-muted">{pkg.counter}</span>
+                          </span>
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap font-mono text-[13.5px] font-bold tabular-nums text-[var(--hb-ink)]">
+                          {pkg.amount}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="flex flex-col items-center rounded-2xl border border-slate-300 bg-white p-3.5 text-center dark:border-slate-700 dark:bg-slate-950">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-700 dark:text-sky-400">
-                  <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="flex flex-col items-center rounded-[4px] border border-[var(--hb-line-strong)] bg-[var(--hb-surface-2)] p-4 text-center">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--hb-ink-soft)]">
+                  <CreditCard className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                   VietQR · VietinBank
                 </div>
-                <div className="relative mt-2.5">
+                <div className="relative mt-3">
                   <svg
                     viewBox="0 0 120 120"
-                    className="h-36 w-36 rounded-lg border border-slate-200 bg-white p-2 opacity-70"
+                    className="h-36 w-36 rounded-[3px] border border-[var(--hb-line)] bg-[#ffffff] p-2 opacity-80"
                     role="img"
                     aria-label="Hình minh họa mã VietQR, không phải mã thanh toán thật"
                   >
                     <rect width="120" height="120" fill="#ffffff" />
-                    <rect x="8" y="8" width="28" height="28" fill="#0f172a" />
+                    <rect x="8" y="8" width="28" height="28" fill="#14231f" />
                     <rect x="13" y="13" width="18" height="18" fill="#ffffff" />
-                    <rect x="17" y="17" width="10" height="10" fill="#0284c7" />
-                    <rect x="84" y="8" width="28" height="28" fill="#0f172a" />
+                    <rect x="17" y="17" width="10" height="10" fill="#0c4a43" />
+                    <rect x="84" y="8" width="28" height="28" fill="#14231f" />
                     <rect x="89" y="13" width="18" height="18" fill="#ffffff" />
-                    <rect x="93" y="17" width="10" height="10" fill="#0284c7" />
-                    <rect x="8" y="84" width="28" height="28" fill="#0f172a" />
+                    <rect x="93" y="17" width="10" height="10" fill="#0c4a43" />
+                    <rect x="8" y="84" width="28" height="28" fill="#14231f" />
                     <rect x="13" y="89" width="18" height="18" fill="#ffffff" />
-                    <rect x="17" y="93" width="10" height="10" fill="#dc2626" />
+                    <rect x="17" y="93" width="10" height="10" fill="#b33a2b" />
                     {[
                       [44, 12], [52, 12], [68, 12], [44, 20], [60, 20], [72, 20],
                       [48, 28], [64, 28], [12, 44], [24, 44], [40, 44], [56, 44], [76, 44], [92, 44], [104, 44],
@@ -870,20 +879,20 @@ export function DigitalHealthModal({
                       [48, 92], [68, 92], [84, 92], [100, 92],
                       [44, 104], [60, 104], [76, 104], [96, 104],
                     ].map(([x, y], idx) => (
-                      <rect key={idx} x={x} y={y} width="7" height="7" rx="1" fill="#0f172a" />
+                      <rect key={idx} x={x} y={y} width="7" height="7" rx="1" fill="#14231f" />
                     ))}
-                    <rect x="52" y="52" width="16" height="16" rx="3" fill="#dc2626" />
+                    <rect x="52" y="52" width="16" height="16" rx="3" fill="#b33a2b" />
                   </svg>
                   <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="-rotate-12 rounded border-2 border-rose-600 bg-white/90 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-600">
+                    <span className="-rotate-12 rounded-[2px] border-2 border-[#b33a2b] bg-[#fbf9f4] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#b33a2b]">
                       Minh họa
                     </span>
                   </span>
                 </div>
-                <div className="mt-2 font-mono text-xs font-bold tabular-nums text-slate-900 dark:text-white">
+                <div className="mt-3 font-mono text-[15px] font-bold tabular-nums text-[var(--hb-ink)]">
                   {activeQrPkg.amount}
                 </div>
-                <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                <div className="mt-1 text-[11px] leading-snug hb-muted">
                   Mức phí tham khảo · Không quét mã này
                 </div>
               </div>

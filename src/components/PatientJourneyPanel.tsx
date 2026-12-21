@@ -54,12 +54,6 @@ const TRAVEL_MODE_OPTIONS = [
 
 const GATE_ORDER: GateId[] = ['gate1', 'gate2'];
 
-const GATE_BUTTON_STYLES: Record<GateId, string> = {
-  gate1: 'bg-sky-700 text-white',
-  gate2: 'bg-emerald-700 text-white',
-  gate_rear: 'bg-slate-800 text-white',
-};
-
 /**
  * Hộp thoại "Quy trình khám bệnh": hành trình từ cổng vào tới nhận thuốc,
  * hiển thị dạng timeline dễ đọc cho người lớn tuổi. Component thuần props, không gọi mạng.
@@ -139,7 +133,7 @@ export function PatientJourneyPanel({
 
   return (
     <div
-      className="fixed inset-0 z-[1070] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[1070] flex items-end justify-center bg-[rgba(8,20,17,0.68)] p-0 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -148,25 +142,29 @@ export function PatientJourneyPanel({
         aria-modal="true"
         aria-labelledby="patient-journey-title"
         aria-describedby="patient-journey-summary"
-        className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-white/60 bg-white shadow-2xl dark:border-slate-700/80 dark:bg-slate-900 sm:max-h-[90vh] sm:rounded-3xl"
+        className="hb-scroll flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[6px] border border-[var(--hb-line-strong)] border-t-[3px] border-t-[var(--hb-brand)] bg-[var(--hb-surface)] text-[var(--hb-ink)] shadow-[var(--hb-shadow)] sm:max-h-[90vh] sm:rounded-[6px]"
         onClick={(event) => event.stopPropagation()}
       >
-        {/* ===== Header ===== */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-sky-50 to-emerald-50 px-4 py-4 dark:border-slate-800 dark:from-slate-900 dark:to-slate-900 sm:px-6">
+        {/* ===== Đầu trang: số mục, tiêu đề serif, lời dẫn in nghiêng ===== */}
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--hb-line-strong)] bg-[var(--hb-surface)] px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-sky-800 dark:text-sky-300">
-              <Stethoscope className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Hướng dẫn người bệnh
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className="font-mono text-[11px] font-bold tracking-[0.16em] text-[var(--hb-accent)]">MỤC 03</span>
+              <span className="h-px w-5 bg-[var(--hb-line-strong)]" aria-hidden="true" />
+              <span className="hb-eyebrow flex items-center gap-1.5 text-[11px] leading-relaxed text-[var(--hb-ink-soft)]">
+                <Stethoscope className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Hướng dẫn người bệnh
+              </span>
             </div>
             <h2
               id="patient-journey-title"
-              className="mt-1 text-xl font-bold leading-tight text-slate-900 dark:text-white sm:text-2xl"
+              className="hb-display mt-2 text-[28px] leading-[1.08] sm:text-[34px]"
             >
               Quy trình khám bệnh
             </h2>
             <p
               id="patient-journey-summary"
-              className="mt-1 text-sm font-medium leading-snug text-slate-700 dark:text-slate-300"
+              className="hb-serif mt-2 max-w-2xl text-balance text-[15px] italic leading-relaxed text-[var(--hb-ink-soft)] sm:text-[16px]"
             >
               {journey.summary}
             </p>
@@ -176,51 +174,60 @@ export function PatientJourneyPanel({
             type="button"
             onClick={onClose}
             aria-label="Đóng hướng dẫn quy trình khám bệnh"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-[var(--hb-line-strong)] text-[var(--hb-ink-soft)] transition-colors hover:bg-[var(--hb-surface-2)] hover:text-[var(--hb-ink)]"
           >
-            <X className="h-6 w-6" aria-hidden="true" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* ===== Scrollable body ===== */}
-        <div className="hb-scroll flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-          {/* Tổng quan thời gian & cổng vào */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 p-3.5 dark:border-sky-900/70 dark:bg-sky-950/40">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-sky-800 dark:text-sky-300">
-                <Clock className="h-4 w-4" aria-hidden="true" />
-                Tổng thời gian
+        {/* ===== Thân cuộn ===== */}
+        <div className="hb-scroll hb-selectable flex-1 space-y-5 overflow-y-auto bg-[var(--hb-surface)] px-4 py-4 sm:px-6 sm:py-5">
+          {/* Tổng quan: bảng biên bản ba cột, chỉ kẻ hairline */}
+          <div className="grid grid-cols-1 overflow-hidden rounded-[4px] border border-[var(--hb-line-strong)] bg-[var(--hb-surface-2)] sm:grid-cols-3">
+            <div className="border-b border-[var(--hb-line)] px-4 py-3.5 sm:border-b-0 sm:border-r">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--hb-accent)]" aria-hidden="true">
+                  01
+                </span>
+                <Clock className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+                <span className="hb-eyebrow text-[11px] leading-snug text-[var(--hb-ink-soft)]">Tổng thời gian</span>
               </div>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+              <div className="hb-title mt-2 text-[28px] leading-none sm:text-[30px]">
                 {formatDuration(journey.estimatedMinutes)}
               </div>
-              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+              <div className="mt-2.5 text-pretty text-[12.5px] font-medium leading-snug text-[var(--hb-ink-soft)]">
                 {formatDuration(journey.totalWalkMinutes)} di chuyển · {journey.totalServiceMinutes} phút làm thủ tục
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-3.5 dark:border-emerald-900/70 dark:bg-emerald-950/40">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-                <Route className="h-4 w-4" aria-hidden="true" />
-                Đi bộ nội viện
+            <div className="border-b border-[var(--hb-line)] px-4 py-3.5 sm:border-b-0 sm:border-r">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--hb-accent)]" aria-hidden="true">
+                  02
+                </span>
+                <Route className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+                <span className="hb-eyebrow text-[11px] leading-snug text-[var(--hb-ink-soft)]">Đi bộ nội viện</span>
               </div>
-              <div className="mt-1 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
+              <div className="hb-title mt-2 text-[28px] leading-none sm:text-[30px]">
                 {formatDistanceMeters(journey.totalInternalMeters)}
               </div>
-              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+              <div className="mt-2.5 text-pretty text-[12.5px] font-medium leading-snug text-[var(--hb-ink-soft)]">
                 {journey.validStepCount} bước · {journey.travelModeLabel}
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-3.5 dark:border-amber-900/70 dark:bg-amber-950/40">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                <MapPin className="h-4 w-4" aria-hidden="true" />
-                Cổng nên vào
+            <div className="px-4 py-3.5">
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-[10px] font-bold tracking-[0.14em] text-[var(--hb-accent)]" aria-hidden="true">
+                  03
+                </span>
+                <MapPin className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+                <span className="hb-eyebrow text-[11px] leading-snug text-[var(--hb-ink-soft)]">Cổng nên vào</span>
               </div>
-              <div className="mt-1 text-lg font-bold leading-tight text-slate-900 dark:text-white">
+              <div className="hb-title mt-2 text-pretty text-[21px] leading-tight sm:text-[22px]">
                 {journey.gate.shortName}
               </div>
-              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+              <div className="mt-2.5 text-pretty text-[12.5px] font-medium leading-snug text-[var(--hb-ink-soft)]">
                 {journey.gate.vehicleLabel}
                 {journey.gateSelectionWasAuto ? ' · Tự động chọn' : ''}
               </div>
@@ -228,11 +235,11 @@ export function PatientJourneyPanel({
           </div>
 
           {/* Bộ chọn phương tiện & cổng */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
-            <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+          <div className="hb-inset p-3.5 sm:p-4">
+            <p className="text-[14px] font-semibold leading-snug text-[var(--hb-ink)]">
               Bạn tới bệnh viện bằng phương tiện nào?
             </p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
               {TRAVEL_MODE_OPTIONS.map(({ id, label, Icon }) => {
                 const active = travelMode === id;
                 return (
@@ -241,10 +248,8 @@ export function PatientJourneyPanel({
                     type="button"
                     onClick={() => onSelectTravelMode(id)}
                     aria-pressed={active}
-                    className={`flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border-2 px-2 py-2.5 text-base font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 ${
-                      active
-                        ? 'border-sky-700 bg-sky-700 text-white dark:border-sky-500 dark:bg-sky-600'
-                        : 'border-slate-300 bg-white text-slate-800 hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+                    className={`hb-btn min-h-12 gap-2 px-2 py-2.5 text-[15px] font-bold ${
+                      active ? 'hb-btn-primary' : 'hb-btn-ghost bg-[var(--hb-surface)]'
                     }`}
                   >
                     <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -254,18 +259,16 @@ export function PatientJourneyPanel({
               })}
             </div>
 
-            <p className="mt-3.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <p className="mt-4 border-t border-[var(--hb-line)] pt-3.5 text-[14px] font-semibold leading-snug text-[var(--hb-ink)]">
               Chọn cổng vào
             </p>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => onSelectGate('auto')}
                 aria-pressed={gateId === 'auto'}
-                className={`min-h-12 rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 ${
-                  gateId === 'auto'
-                    ? 'border-slate-900 bg-slate-900 text-white dark:border-sky-500 dark:bg-sky-600'
-                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+                className={`hb-btn min-h-12 w-full flex-col items-start justify-center gap-0.5 px-3 py-2.5 text-left text-[14px] font-bold ${
+                  gateId === 'auto' ? 'hb-btn-primary' : 'hb-btn-ghost bg-[var(--hb-surface)]'
                 }`}
               >
                 <span className="flex items-center gap-1.5">
@@ -273,8 +276,8 @@ export function PatientJourneyPanel({
                   Tự động
                 </span>
                 <span
-                  className={`mt-0.5 block text-xs font-medium ${
-                    gateId === 'auto' ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
+                  className={`mt-0.5 block text-[12px] font-medium leading-snug ${
+                    gateId === 'auto' ? 'text-[var(--hb-on-brand)] opacity-80' : 'text-[var(--hb-muted)]'
                   }`}
                 >
                   Chọn cổng gần khối khám nhất
@@ -289,16 +292,14 @@ export function PatientJourneyPanel({
                     type="button"
                     onClick={() => onSelectGate(id)}
                     aria-pressed={active}
-                    className={`min-h-12 rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 ${
-                      active
-                        ? `${GATE_BUTTON_STYLES[id]} border-transparent`
-                        : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+                    className={`hb-btn min-h-12 w-full flex-col items-start justify-center gap-0.5 px-3 py-2.5 text-left text-[14px] font-bold ${
+                      active ? 'hb-btn-primary' : 'hb-btn-ghost bg-[var(--hb-surface)]'
                     }`}
                   >
                     <span className="block">{gate.code}</span>
                     <span
-                      className={`mt-0.5 block text-xs font-medium ${
-                        active ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
+                      className={`mt-0.5 block text-[12px] font-medium leading-snug ${
+                        active ? 'text-[var(--hb-on-brand)] opacity-80' : 'text-[var(--hb-muted)]'
                       }`}
                     >
                       {gate.vehicleLabel}
@@ -310,9 +311,9 @@ export function PatientJourneyPanel({
           </div>
 
           {/* Hướng dẫn vào cổng */}
-          <div className="flex items-start gap-2.5 rounded-2xl border-l-4 border-sky-600 bg-sky-50 px-3.5 py-3 dark:border-sky-500 dark:bg-sky-950/40">
-            <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden="true" />
-            <p className="text-sm font-medium leading-relaxed text-sky-950 dark:text-sky-100">
+          <div className="hb-notice flex items-start gap-2.5 px-3.5 py-3">
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+            <p className="text-[14px] font-medium leading-relaxed text-[var(--hb-ink)]">
               {journey.entryInstructions}
             </p>
           </div>
@@ -321,122 +322,126 @@ export function PatientJourneyPanel({
           <section aria-labelledby="patient-journey-steps-heading">
             <h3
               id="patient-journey-steps-heading"
-              className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white"
+              className="flex items-center gap-2 pb-2.5 sm:pb-3"
             >
-              <Layers className="h-5 w-5 text-sky-700 dark:text-sky-400" aria-hidden="true" />
-              Các bước cần làm ({journey.stepCount} bước)
+              <Layers className="h-5 w-5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+              <span className="hb-title text-[19px] leading-snug sm:text-[21px]">
+                Các bước cần làm ({journey.stepCount} bước)
+              </span>
             </h3>
 
-            <ol className="mt-3 space-y-3">
+            <ol className="relative">
               {journey.steps.map((step, index) => {
                 const isLast = index === journey.steps.length - 1;
                 return (
-                  <li key={`${step.sourceStep}-${step.blockId}`} className="relative pl-11">
-                    {/* Đường nối dọc timeline */}
+                  <li key={`${step.sourceStep}-${step.blockId}`} className="relative pb-3 pl-12 last:pb-0 sm:pl-14">
+                    {/* Đường trục dọc mảnh, kiểu thước kẻ bản vẽ */}
                     {!isLast && (
                       <span
                         aria-hidden="true"
-                        className="absolute left-[17px] top-10 bottom-[-12px] w-1 rounded-full bg-slate-200 dark:bg-slate-700"
+                        className="absolute bottom-[-12px] left-[19px] top-11 w-px bg-[var(--hb-line-strong)] sm:left-[23px]"
                       />
                     )}
-                    {/* Số thứ tự */}
+                    {/* Số thứ tự kiểu biên bản */}
                     <span
                       aria-hidden="true"
-                      className={`absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full text-base font-bold text-white shadow ${
-                        step.skipped ? 'bg-amber-600' : 'bg-sky-700 dark:bg-sky-600'
+                      className={`absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-[3px] border font-mono text-[18px] font-bold leading-none tabular-nums sm:h-12 sm:w-12 sm:text-[21px] ${
+                        step.skipped
+                          ? 'border-[var(--hb-gold)] bg-[var(--hb-gold-soft)] text-[var(--hb-gold)]'
+                          : 'border-[var(--hb-line-strong)] bg-[var(--hb-surface-2)] text-[var(--hb-ink)]'
                       }`}
                     >
                       {step.step}
                     </span>
 
                     <div
-                      className={`rounded-2xl border-2 p-3.5 ${
+                      className={`rounded-[4px] border p-3.5 sm:p-4 ${
                         step.skipped
-                          ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40'
-                          : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800/60'
+                          ? 'border-[var(--hb-gold)] bg-[var(--hb-gold-soft)]'
+                          : 'border-[var(--hb-line)] bg-[var(--hb-surface-2)]'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h4 className="text-base font-bold leading-tight text-slate-900 dark:text-white">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                        <h4 className="hb-title text-[18px] leading-snug sm:text-[20px]">
                           {step.title}
                         </h4>
                         {step.inDefaultRoute && !step.skipped && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            <BadgeCheck className="h-3 w-3" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--hb-ok)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] leading-relaxed text-[var(--hb-ok)]">
+                            <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
                             Bước chính
                           </span>
                         )}
                       </div>
 
                       {step.block ? (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center rounded-lg bg-red-600 px-2 py-1 font-mono text-xs font-bold text-white">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center rounded-[3px] bg-[var(--hb-accent)] px-2 py-1 font-mono text-[12px] font-bold leading-none tracking-wide text-[var(--hb-on-accent)]">
                             {step.block.code}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-100">
-                            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] px-2 py-1 text-[12.5px] font-semibold leading-snug text-[var(--hb-ink)]">
+                            <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                             {step.floorLabel}
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-100">
-                            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] px-2 py-1 text-[12.5px] font-semibold leading-snug text-[var(--hb-ink)]">
+                            <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                             ~{step.serviceMinutes} phút
                           </span>
                           {step.legMeters > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-900 dark:bg-sky-950 dark:text-sky-200">
-                              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--hb-brand)] bg-[var(--hb-brand-soft)] px-2 py-1 text-[12.5px] font-semibold leading-snug text-[var(--hb-brand)]">
+                              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                               {formatDistanceMeters(step.legMeters)}
                               {step.legMinutes > 0 ? ` · ${step.legMinutes} phút` : ''}
                             </span>
                           )}
                         </div>
                       ) : (
-                        <p className="mt-2 rounded-lg bg-amber-100 px-2.5 py-1.5 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        <p className="mt-2.5 rounded-[3px] border border-[var(--hb-gold)] bg-[var(--hb-gold-soft)] px-3 py-2 text-[13px] font-medium leading-relaxed text-[var(--hb-ink)]">
                           {step.skippedReason ?? 'Bước này chưa có khối nhà tương ứng.'}
                         </p>
                       )}
 
                       {step.block && (
-                        <p className="mt-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <p className="mt-2 text-[13px] font-semibold leading-snug text-[var(--hb-ink-soft)]">
                           {step.block.name}
                         </p>
                       )}
 
-                      <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                      <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--hb-ink)]">
                         {step.description}
                       </p>
 
-                      <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-slate-50 px-2.5 py-2 text-sm font-medium leading-relaxed text-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
-                        <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+                      <p className="mt-3 flex items-start gap-2 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] px-3 py-2.5 text-[13.5px] font-medium leading-relaxed text-[var(--hb-ink-soft)]">
+                        <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                         {step.travelHint}
                       </p>
 
                       {step.notes.length > 0 && (
-                        <ul className="mt-2 space-y-1">
+                        <ul className="mt-3 space-y-1.5">
                           {step.notes.map((note) => (
                             <li
                               key={note}
-                              className="flex items-start gap-1.5 text-xs font-medium leading-relaxed text-slate-600 dark:text-slate-400"
+                              className="flex items-start gap-1.5 text-[13px] font-medium leading-relaxed text-[var(--hb-ink-soft)]"
                             >
-                              <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                               {note}
                             </li>
                           ))}
                         </ul>
                       )}
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 border-t border-[var(--hb-line)] pt-3">
+                        <span className="text-[12.5px] font-medium leading-snug text-[var(--hb-muted)]">
                           Hoàn thành bước này: khoảng {formatDuration(step.cumulativeMinutes)} sau khi vào viện
                         </span>
                         {step.block && (
                           <button
                             type="button"
                             onClick={() => onRouteToBlock(step.block!.id)}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:bg-sky-600 dark:hover:bg-sky-700"
+                            className="hb-btn hb-btn-primary min-h-11 gap-1.5 px-3.5 py-2.5 text-[14px] font-bold"
                           >
-                            <Navigation className="h-4 w-4" aria-hidden="true" />
+                            <Navigation className="h-4 w-4 shrink-0" aria-hidden="true" />
                             Dẫn đường tới khối này
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -448,24 +453,20 @@ export function PatientJourneyPanel({
           </section>
 
           {/* ===== Ghi chú BHYT / VNeID ===== */}
-          <section
-            aria-labelledby="patient-journey-insurance-heading"
-            className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-950/50"
-          >
-            <h3
-              id="patient-journey-insurance-heading"
-              className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white"
-            >
-              <ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-              Giấy tờ &amp; thanh toán cần chuẩn bị
+          <section aria-labelledby="patient-journey-insurance-heading" className="hb-inset p-3.5 sm:p-4">
+            <h3 id="patient-journey-insurance-heading" className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
+              <span className="hb-title text-[18px] leading-snug sm:text-[19px]">
+                Giấy tờ &amp; thanh toán cần chuẩn bị
+              </span>
             </h3>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-3 space-y-2 border-t border-[var(--hb-line)] pt-3">
               {journey.insuranceNotes.map((note) => (
                 <li
                   key={note}
-                  className="flex items-start gap-2 text-sm font-medium leading-relaxed text-slate-700 dark:text-slate-300"
+                  className="flex items-start gap-2.5 text-[13.5px] font-medium leading-relaxed text-[var(--hb-ink-soft)]"
                 >
-                  <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                  <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
                   {note}
                 </li>
               ))}
@@ -473,26 +474,26 @@ export function PatientJourneyPanel({
           </section>
         </div>
 
-        {/* ===== Sticky actions ===== */}
-        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
-          <div className="flex flex-col gap-2 sm:flex-row">
+        {/* ===== Hành động cố định dưới chân ===== */}
+        <div className="hb-panel-foot shrink-0 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
               onClick={onOpenBooking}
-              className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3 text-base font-bold text-white transition-colors hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 dark:bg-sky-600 dark:hover:bg-sky-700"
+              className="hb-btn hb-btn-primary min-h-12 flex-1 gap-2 px-4 py-3 text-[15px] font-bold"
             >
-              <CalendarCheck2 className="h-5 w-5" aria-hidden="true" />
+              <CalendarCheck2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               Đặt lịch khám trực tuyến
             </button>
             <a
               href={hotlineHref}
-              className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-rose-300 bg-rose-50 px-4 py-3 text-base font-bold text-rose-800 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-950"
+              className="hb-btn min-h-12 flex-1 gap-2 border-2 border-[var(--hb-accent)] bg-[var(--hb-accent-soft)] px-4 py-3 text-[15px] font-bold text-[var(--hb-accent)] transition-colors hover:bg-[var(--hb-accent)] hover:text-[var(--hb-on-accent)]"
             >
-              <Phone className="h-5 w-5" aria-hidden="true" />
+              <Phone className="h-5 w-5 shrink-0" aria-hidden="true" />
               Gọi hotline {journey.hotline}
             </a>
           </div>
-          <p className="mt-2 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p className="mx-auto mt-2.5 max-w-2xl text-balance text-center text-[12px] font-medium leading-relaxed text-[var(--hb-muted)]">
             Thời gian chỉ là ước tính, có thể thay đổi theo số lượng người bệnh. Cần hỗ trợ khẩn cấp, hãy tới Nhà B4 (Khoa Hồi sức cấp cứu).
           </p>
         </div>

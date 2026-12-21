@@ -11,6 +11,7 @@ import {
   Info,
   ListOrdered,
   Minus,
+  MoreHorizontal,
   Moon,
   Navigation,
   Plus,
@@ -76,6 +77,17 @@ interface CustomOrigin {
   label: string;
 }
 
+function SealMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} role="img" aria-label="Biểu trưng Bệnh viện Đa khoa Hòa Bình">
+      <rect width="64" height="64" rx="6" fill="#0c4a43" />
+      <rect x="1.5" y="1.5" width="61" height="61" rx="4.5" fill="none" stroke="#f1ede4" strokeOpacity="0.32" />
+      <path d="M26.5 12h11v11.5H49v11H37.5V48h-11V34.5H15v-11h11.5z" fill="#f8f4ea" />
+      <path d="M9 52.5c6.5-4.8 11.6-4.8 17.2-1.2 5.6 3.6 11.4 3.4 17.2-.6 4.2-2.9 7.6-3.2 11.6-1.6" fill="none" stroke="#d9b56a" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function App() {
   const sceneRef = useRef<HospitalScene3DHandle | null>(null);
 
@@ -105,6 +117,7 @@ export default function App() {
   const [aiStudioTab, setAiStudioTab] = useState<AIStudioTab>('cinema');
   const [patientJourneyOpen, setPatientJourneyOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // WebGL popup: opens automatically on load when the browser cannot create a
   // WebGL context, and again if an existing context is lost mid-session.
   const [webglBlocked, setWebglBlocked] = useState(false);
@@ -147,6 +160,7 @@ export default function App() {
     aiStudioOpen ||
     patientJourneyOpen ||
     emergencyOpen ||
+    mobileMenuOpen ||
     webglPopupOpen;
 
   // Apply Tailwind v4 `.dark` class on <html>
@@ -454,7 +468,7 @@ export default function App() {
 
   return (
     <div
-      className="relative h-screen w-screen overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none"
+      className="hb-text-ink relative h-screen w-screen select-none overflow-hidden"
       data-view-mode="3d"
       data-active-gate={activeRoute.gateId}
       data-destination-block={activeRoute.destinationBlockId}
@@ -463,7 +477,7 @@ export default function App() {
       data-theme-mode={darkMode ? 'dark' : 'light'}
     >
       {/* ================================================================
-          MAIN VIEWPORT AREA — 100% 3D OPEN-ROOF DIGITAL TWIN (no 2D map)
+          MAIN VIEWPORT — 100% OPEN-ROOF 3D DIGITAL TWIN
          ================================================================ */}
       <main className="relative z-0 isolate h-full w-full">
         <HospitalScene
@@ -498,19 +512,18 @@ export default function App() {
           }}
         />
         {webglBlocked && webglPopupDismissed && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-100/95 p-4 backdrop-blur-sm dark:bg-slate-950/95">
-            <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
-              <p className="text-base font-bold text-slate-900 dark:text-white">
-                Mô hình 3D cần WebGL
-              </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--hb-bg)] p-4">
+            <div className="hb-sheet w-full max-w-sm p-6 text-center">
+              <p className="hb-eyebrow">Mô hình kiến trúc 3D</p>
+              <p className="hb-title mt-2 text-[22px] leading-snug">Cần bật WebGL để xem bản 3D</p>
+              <p className="hb-soft mt-2 text-[13px] leading-relaxed">
                 Trình duyệt này chưa bật WebGL. Bấm nút dưới đây để mở bản 3D đã bật sẵn — không cần
                 cài đặt gì thêm.
               </p>
               <button
                 type="button"
                 onClick={() => setWebglPopupDismissed(false)}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-sky-800"
+                className="hb-btn hb-btn-primary mt-5 w-full py-3 text-[13px]"
               >
                 Mở bản 3D ngay
               </button>
@@ -520,307 +533,418 @@ export default function App() {
       </main>
 
       {/* ================================================================
-          CLEAN FLOATING GLASSMORPHISM TOP HUD (UNCLUTTERED)
+          MASTHEAD — letterhead of the field guide (solid paper, hairline)
          ================================================================ */}
-      <header className="pointer-events-none fixed top-3 left-3 right-3 sm:top-3.5 sm:left-4 sm:right-4 z-[900] flex items-start justify-between gap-2">
-        {/* Zone 1: Brand + Live Weather & Hospital Profile Trigger */}
-        <div className="pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-2.5 py-2 sm:px-3.5 shadow-lg">
-          <button
-            type="button"
-            onClick={() => handleOpenInfoModal('overview')}
-            className="min-w-0 shrink text-left group"
-            title="Xem hồ sơ 12/2026, mạng lưới đối tác tuyến Trung ương & lịch sử bệnh viện"
-          >
-            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">
-              <span className="sm:hidden">BVĐK HB</span>
-              <span className="hidden sm:inline">{HOSPITAL_PROFILE_2026.officialName}</span>
-            </h1>
-            <p className="hidden sm:block mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-              33 khối mở mái 3D · 45 khoa · Đối tác & Hồ sơ 2026
-            </p>
-          </button>
+      <header className="hb-surface fixed inset-x-0 top-0 z-[900] border-b border-[var(--hb-line-strong)]">
+        <div className="flex h-[60px] items-stretch justify-between gap-2 pl-3 pr-2 sm:pl-5 sm:pr-3">
+          {/* Brand */}
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => handleOpenInfoModal('overview')}
+              className="group flex min-w-0 items-center gap-2.5 text-left sm:gap-3"
+              title="Xem hồ sơ 12/2026, mạng lưới đối tác tuyến Trung ương & lịch sử bệnh viện"
+            >
+              <SealMark className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+              <span className="min-w-0">
+                <span className="hb-eyebrow hidden xl:block">Hạng I · Tuyến tỉnh · Từ 1948</span>
+                <h1 className="hb-title truncate text-[14.5px] leading-tight sm:text-[16px] lg:text-[17px]">
+                  <span className="lg:hidden">BVĐK Hòa Bình</span>
+                  <span className="hidden lg:inline">{HOSPITAL_PROFILE_2026.officialName}</span>
+                </h1>
+                <span className="hb-muted hidden truncate text-[10.5px] font-medium md:block">
+                  Sổ tay chỉ dẫn 3D · 33 khối mở mái · 45 khoa phòng
+                </span>
+              </span>
+            </button>
 
-          <div className="hidden md:block h-7 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
+            <span className="hidden h-8 w-px bg-[var(--hb-line)] xl:block" aria-hidden="true" />
 
-          <button
-            type="button"
-            onClick={() => handleOpenInfoModal('overview')}
-            title="Thời tiết & AQI Open-Meteo trực tiếp (đồng bộ bầu trời 3D)"
-            className="hidden md:flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors whitespace-nowrap tabular-nums"
-          >
-            {weather ? (
-              <>
-                <CloudSun className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
-                <span>{weather.temperatureC}°C</span>
-                {weather.usAqi != null && (
-                  <span className="text-slate-400 dark:text-slate-500">· AQI {weather.usAqi}</span>
-                )}
-              </>
-            ) : (
-              <>
-                <Info className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
-                <span>Hồ sơ 2026</span>
-              </>
-            )}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => handleOpenInfoModal('overview')}
+              title="Thời tiết & AQI Open-Meteo trực tiếp"
+              className="hb-muted hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] font-medium tabular-nums transition-colors hover:text-[var(--hb-ink)] xl:flex"
+            >
+              {weather ? (
+                <>
+                  <CloudSun className="hb-brand-text h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                  <span>{weather.temperatureC}°C</span>
+                  {weather.usAqi != null && (
+                    <>
+                      <span className="opacity-40" aria-hidden="true">/</span>
+                      <span>AQI {weather.usAqi}</span>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Info className="hb-brand-text h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                  <span>Hồ sơ 2026</span>
+                </>
+              )}
+            </button>
+          </div>
 
-        {/* Zone 2: Airy, Focused Action Cluster (No YouTube clutter) */}
-        <div className="pointer-events-auto flex shrink-0 items-center justify-end gap-1.5">
-          {/* OFFline-first emergency CTA: always visible, never depends on 3D/AI/network */}
-          <button
-            type="button"
-            onClick={() => setEmergencyOpen(true)}
-            aria-label="Hướng dẫn cấp cứu 24/7 và số điện thoại 115"
-            title="Cấp cứu 24/7 · Nhà B4 · Gọi 115"
-            className="flex items-center gap-1.5 rounded-2xl border border-rose-300 bg-rose-600 px-2.5 py-2 text-xs font-bold text-white shadow-lg transition-colors hover:bg-rose-700 dark:border-rose-700"
-          >
-            <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Cấp cứu</span>
-          </button>
+          {/* Actions */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEmergencyOpen(true)}
+              aria-label="Hướng dẫn cấp cứu 24/7 và số điện thoại 115"
+              title="Cấp cứu 24/7 · Nhà B4 · Gọi 115"
+              className="hb-btn hb-btn-accent h-9 px-2.5 sm:px-3.5"
+            >
+              <HeartPulse className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+              <span className="hidden sm:inline">Cấp cứu</span>
+              <span className="font-mono text-[11px] sm:hidden">115</span>
+            </button>
 
-          {/* Patient journey / checkup flow */}
-          <button
-            type="button"
-            onClick={() => {
-              setPatientJourneyOpen(true);
-              setTourActive(false);
-            }}
-            aria-label="Hướng dẫn quy trình khám bệnh theo từng bước"
-            title="Quy trình khám bệnh: từ cổng vào tới nhận thuốc"
-            className="hidden md:flex items-center gap-1.5 rounded-2xl border border-white/60 bg-white/90 px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-800 shadow-lg backdrop-blur-xl transition-colors hover:bg-white dark:border-slate-700/80 dark:bg-slate-900/88 dark:text-slate-100 dark:hover:bg-slate-800"
-          >
-            <ListOrdered className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>Quy trình khám</span>
-          </button>
+            <nav aria-label="Chức năng chính" className="hidden h-full items-stretch md:flex">
+              <button
+                type="button"
+                onClick={() => {
+                  setPatientJourneyOpen(true);
+                  setTourActive(false);
+                }}
+                aria-label="Hướng dẫn quy trình khám bệnh theo từng bước"
+                title="Quy trình khám bệnh: từ cổng vào tới nhận thuốc"
+                className={`hb-navlink hidden lg:inline-flex ${patientJourneyOpen ? 'is-active' : ''}`}
+              >
+                <ListOrdered className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                Quy trình khám
+              </button>
+              <button
+                type="button"
+                aria-label="Đặt lịch khám và Y tế số"
+                onClick={() => handleOpenDigitalHealth('booking')}
+                className="hb-navlink"
+              >
+                <CalendarCheck2 className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                Đặt lịch
+              </button>
+              <button
+                type="button"
+                aria-label="AI Studio và Quay Video 3D"
+                onClick={() => handleOpenAiStudio('cinema')}
+                className="hb-navlink hidden lg:inline-flex"
+              >
+                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                Ghi hình &amp; AI
+              </button>
+              <button
+                type="button"
+                aria-label="Đường vào bệnh viện"
+                aria-pressed={routePanelOpen}
+                onClick={() => setRoutePanelOpen((v) => !v)}
+                className={`hb-navlink ${routePanelOpen ? 'is-active' : ''}`}
+              >
+                <Navigation className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                Đường vào
+              </button>
+            </nav>
 
-          {/* AI Studio & Live 3D Drone Video Recorder */}
-          <button
-            type="button"
-            aria-label="AI Studio và Quay Video 3D"
-            onClick={() => handleOpenAiStudio('cinema')}
-            className="flex items-center gap-1.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-lg whitespace-nowrap transition-colors hover:bg-white dark:hover:bg-slate-800"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-            <span className="hidden sm:inline">AI & Quay 3D</span>
-            <span className="sm:hidden">AI 3D</span>
-          </button>
+            <span className="mx-0.5 hidden h-6 w-px bg-[var(--hb-line)] md:block" aria-hidden="true" />
 
-          {/* Digital Health / Appointment Booking */}
-          <button
-            type="button"
-            aria-label="Đặt lịch khám và Y tế số"
-            onClick={() => handleOpenDigitalHealth('booking')}
-            className="flex items-center gap-1.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-lg whitespace-nowrap transition-colors hover:bg-white dark:hover:bg-slate-800"
-          >
-            <CalendarCheck2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="hidden sm:inline">Đặt lịch</span>
-          </button>
+            {/* Mobile-only shortcuts */}
+            <button
+              type="button"
+              aria-label="Đặt lịch khám và Y tế số"
+              onClick={() => handleOpenDigitalHealth('booking')}
+              className="hb-iconbtn md:hidden"
+            >
+              <CalendarCheck2 className="h-[17px] w-[17px]" strokeWidth={1.6} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Mở menu chức năng khác"
+              aria-expanded={mobileMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className={`hb-iconbtn md:hidden ${mobileMenuOpen ? 'is-active' : ''}`}
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
+            </button>
 
-          {/* Entrance Route Panel Toggle (Primary Accent CTA) */}
-          <button
-            type="button"
-            aria-label="Đường vào bệnh viện"
-            onClick={() => setRoutePanelOpen((v) => !v)}
-            className={`flex items-center gap-1.5 rounded-2xl border px-2.5 sm:px-3 py-2 text-xs font-semibold whitespace-nowrap shadow-lg backdrop-blur-xl transition-colors ${
-              routePanelOpen
-                ? 'border-sky-600 bg-sky-700 text-white'
-                : 'border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 text-slate-800 dark:text-slate-100 hover:bg-white dark:hover:bg-slate-800'
-            }`}
-          >
-            <Navigation className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Đường vào</span>
-          </button>
-
-          {/* Department Search */}
-          <button
-            type="button"
-            aria-label="Tra cứu khoa phòng"
-            title="Tra cứu khoa phòng (phím /)"
-            onClick={() => setSearchOpen(true)}
-            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl text-slate-700 dark:text-slate-200 shadow-lg transition-colors hover:bg-white dark:hover:bg-slate-800"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-
-          {/* Light / Dark Glassmorphism Theme Toggle */}
-          <button
-            type="button"
-            aria-label={darkMode ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-            title={darkMode ? 'Chế độ Sáng (Light Mode)' : 'Chế độ Tối (Dark Mode)'}
-            onClick={() => setDarkMode((d) => !d)}
-            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-xl text-slate-700 dark:text-amber-300 shadow-lg transition-colors hover:bg-white dark:hover:bg-slate-800"
-          >
-            {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+            <button
+              type="button"
+              aria-label="Tra cứu khoa phòng"
+              title="Tra cứu khoa phòng (phím /)"
+              onClick={() => setSearchOpen(true)}
+              className="hb-iconbtn"
+            >
+              <Search className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={darkMode ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+              title={darkMode ? 'Chế độ Sáng' : 'Chế độ Tối'}
+              onClick={() => setDarkMode((d) => !d)}
+              className="hb-iconbtn hidden sm:inline-flex"
+            >
+              {darkMode ? (
+                <Sun className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
+              ) : (
+                <Moon className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
+      {/* Mobile overflow menu */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-[895] md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            role="menu"
+            aria-label="Mục lục chức năng"
+            className="hb-sheet absolute right-3 top-[68px] w-[262px] p-1.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="hb-eyebrow px-2.5 pb-1 pt-2">Mục lục</p>
+            {(
+              [
+                {
+                  label: 'Quy trình khám bệnh',
+                  Icon: ListOrdered,
+                  run: () => {
+                    setPatientJourneyOpen(true);
+                    setTourActive(false);
+                  },
+                },
+                {
+                  label: 'Đặt lịch & Y tế số',
+                  Icon: CalendarCheck2,
+                  run: () => handleOpenDigitalHealth('booking'),
+                },
+                {
+                  label: 'Đường vào bệnh viện',
+                  Icon: Navigation,
+                  run: () => setRoutePanelOpen(true),
+                },
+                {
+                  label: 'Ghi hình & AI Studio',
+                  Icon: Sparkles,
+                  run: () => handleOpenAiStudio('cinema'),
+                },
+                {
+                  label: 'Hồ sơ bệnh viện 2026',
+                  Icon: Info,
+                  run: () => handleOpenInfoModal('overview'),
+                },
+              ] as const
+            ).map(({ label, Icon, run }) => (
+              <button
+                key={label}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  run();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-2.5 text-left text-[13px] font-semibold text-[var(--hb-ink)] transition-colors hover:bg-[var(--hb-surface-2)]"
+              >
+                <Icon className="hb-brand-text h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+            <div className="my-1.5 h-px bg-[var(--hb-line)]" aria-hidden="true" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setDarkMode((d) => !d);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-[3px] px-2.5 py-2.5 text-left text-[13px] font-semibold text-[var(--hb-ink)] transition-colors hover:bg-[var(--hb-surface-2)]"
+            >
+              {darkMode ? (
+                <Sun className="hb-brand-text h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+              ) : (
+                <Moon className="hb-brand-text h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+              )}
+              {darkMode ? 'Giao diện Sáng' : 'Giao diện Tối'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ================================================================
-          COMPACT VISUAL 3D NAVIGATION & ATMOSPHERE TOOL CLUSTER (LEFT RAIL)
+          LEFT RAIL — drafting tools
          ================================================================ */}
       <aside
         aria-label="Công cụ điều hướng 3D trực quan"
-        className="fixed top-20 left-3.5 sm:left-4 z-[830] hidden sm:flex flex-col items-center gap-1.5 rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/88 dark:bg-slate-900/86 backdrop-blur-xl p-1.5 shadow-lg"
+        className="hb-sheet fixed left-3 top-[76px] z-[830] hidden flex-col items-center gap-0.5 p-1 sm:flex"
       >
-          {/* Interactive Compass */}
-          <button
-            type="button"
-            onClick={() => sceneRef.current?.resetNorth()}
-            title="La bàn 3D — Nhấn để quay thẳng hướng Bắc"
-            aria-label="La bàn 3D quay về hướng Bắc"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        <button
+          type="button"
+          onClick={() => sceneRef.current?.resetNorth()}
+          title="La bàn 3D — Nhấn để quay thẳng hướng Bắc"
+          aria-label="La bàn 3D quay về hướng Bắc"
+          className="hb-iconbtn h-9 w-9"
+        >
+          <span
+            className="relative flex h-6 w-6 items-center justify-center transition-transform duration-150"
+            style={{ transform: `rotate(${-cameraBearingDeg}deg)` }}
+            aria-hidden="true"
           >
-            <div
-              className="relative flex h-6 w-6 items-center justify-center transition-transform duration-150"
-              style={{ transform: `rotate(${-cameraBearingDeg}deg)` }}
-            >
-              <span className="absolute -top-0.5 h-2.5 w-1 rounded-t-full bg-red-600" />
-              <span className="absolute -bottom-0.5 h-2.5 w-1 rounded-b-full bg-slate-400 dark:bg-slate-500" />
-              <span className="h-1.5 w-1.5 rounded-full bg-slate-900 dark:bg-white" />
-            </div>
-          </button>
+            <svg viewBox="0 0 24 24" className="h-6 w-6">
+              <circle cx="12" cy="12" r="9.2" fill="none" stroke="var(--hb-line-strong)" strokeWidth="1" />
+              <path d="M12 4.4l2.4 7.6h-4.8z" fill="var(--hb-accent)" />
+              <path d="M12 19.6l-2.4-7.6h4.8z" fill="var(--hb-line-strong)" />
+              <circle cx="12" cy="12" r="1.2" fill="var(--hb-ink)" />
+            </svg>
+          </span>
+        </button>
 
-          <div className="h-px w-6 bg-slate-200 dark:bg-slate-700" />
+        <span className="h-px w-5 bg-[var(--hb-line)]" aria-hidden="true" />
 
-          <button
-            type="button"
-            onClick={() => sceneRef.current?.zoomIn()}
-            title="Phóng to 3D"
-            aria-label="Phóng to mô hình 3D"
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => sceneRef.current?.zoomOut()}
-            title="Thu nhỏ 3D"
-            aria-label="Thu nhỏ mô hình 3D"
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <Minus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectPreset('overview')}
-            title="Đặt lại góc nhìn Toàn cảnh"
-            aria-label="Đặt lại góc nhìn Toàn cảnh"
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
+        <button
+          type="button"
+          onClick={() => sceneRef.current?.zoomIn()}
+          title="Phóng to 3D"
+          aria-label="Phóng to mô hình 3D"
+          className="hb-iconbtn h-9 w-9"
+        >
+          <Plus className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => sceneRef.current?.zoomOut()}
+          title="Thu nhỏ 3D"
+          aria-label="Thu nhỏ mô hình 3D"
+          className="hb-iconbtn h-9 w-9"
+        >
+          <Minus className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSelectPreset('overview')}
+          title="Đặt lại góc nhìn Toàn cảnh"
+          aria-label="Đặt lại góc nhìn Toàn cảnh"
+          className="hb-iconbtn h-9 w-9"
+        >
+          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+        </button>
 
-          <div className="h-px w-6 bg-slate-200 dark:bg-slate-700" />
+        <span className="h-px w-5 bg-[var(--hb-line)]" aria-hidden="true" />
 
-          {/* Guided 3D Tour Toggle */}
-          <button
-            type="button"
-            onClick={handleToggleTour}
-            title="Tham quan khuôn viên 3D theo từng điểm dừng"
-            aria-label="Tham quan khuôn viên 3D"
-            className={`flex h-8 w-8 items-center justify-center rounded-xl transition-colors ${
-              tourActive
-                ? 'bg-slate-900 dark:bg-sky-600 text-white'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Compass className="h-4 w-4" />
-          </button>
-
+        <button
+          type="button"
+          onClick={handleToggleTour}
+          title="Tham quan khuôn viên 3D theo từng điểm dừng"
+          aria-label="Tham quan khuôn viên 3D"
+          aria-pressed={tourActive}
+          className={`hb-iconbtn h-9 w-9 ${tourActive ? 'is-active' : ''}`}
+        >
+          <Compass className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+        </button>
       </aside>
 
       {/* ================================================================
-          CLEAN COLLAPSIBLE 3D BOTTOM CONTROL DOCK (NO ROOF / SATELLITE TOGGLES)
+          BOTTOM DOCK — plate of camera views & atmosphere controls
          ================================================================ */}
-      <div className="fixed bottom-3.5 left-1/2 z-[850] flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center transition-transform duration-200">
-          <button
-            type="button"
-            onClick={() => setDockCollapsed((v) => !v)}
-            className="mb-1.5 flex items-center gap-1 rounded-full border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/88 backdrop-blur-md px-3 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shadow-xs hover:text-slate-900 dark:hover:text-white"
-          >
-            {dockCollapsed ? (
-              <>
-                <ChevronUp className="h-3.5 w-3.5" />
-                Hiện điều khiển 3D
-              </>
-            ) : (
-              <>
-                <ChevronDown className="h-3.5 w-3.5" />
-                Ẩn điều khiển
-              </>
-            )}
-          </button>
+      <div className="fixed bottom-4 left-1/2 z-[850] flex max-w-[calc(100vw-20px)] -translate-x-1/2 flex-col items-center">
+        <button
+          type="button"
+          onClick={() => setDockCollapsed((v) => !v)}
+          className="hb-surface mb-1.5 inline-flex items-center gap-1 rounded-[3px] border border-[var(--hb-line-strong)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--hb-muted)] transition-colors hover:text-[var(--hb-ink)]"
+        >
+          {dockCollapsed ? (
+            <>
+              <ChevronUp className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+              Hiện điều khiển
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+              Ẩn điều khiển
+            </>
+          )}
+        </button>
 
-          {!dockCollapsed && (
-            <div className="hb-scroll flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-2xl border border-white/60 bg-white/90 p-1 shadow-xl backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/88 md:justify-center">
-              <span className="hidden sm:flex h-7 w-7 shrink-0 items-center justify-center text-slate-400">
-                <Camera className="h-3.5 w-3.5" />
-              </span>
+        {!dockCollapsed && (
+          <div className="hb-sheet hb-scroll flex max-w-full flex-nowrap items-stretch gap-0 overflow-x-auto p-1 md:justify-center">
+            <span
+              className="hb-muted hidden shrink-0 items-center px-2.5 sm:flex"
+              aria-hidden="true"
+            >
+              <Camera className="h-3.5 w-3.5" strokeWidth={1.6} />
+            </span>
 
-              {CAMERA_PRESETS.map((preset) => (
+            {CAMERA_PRESETS.map((preset) => {
+              const active = activePreset === preset.id && !driveAlongRoute && !tourActive;
+              return (
                 <button
                   key={preset.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectPreset(preset.id)}
-                  className={`rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                    activePreset === preset.id && !driveAlongRoute && !tourActive
-                      ? 'bg-slate-900 dark:bg-sky-600 text-white'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                  }`}
+                  className={`hb-chip hb-chip-plain h-8 px-2.5 text-[11px] ${active ? 'is-active' : ''}`}
                 >
                   {preset.label}
                 </button>
-              ))}
+              );
+            })}
 
-              <div className="mx-1 h-4 w-px shrink-0 bg-slate-200 dark:bg-slate-700" />
+            <span className="mx-1 my-1.5 w-px shrink-0 bg-[var(--hb-line)]" aria-hidden="true" />
 
-              <button
-                type="button"
-                onClick={() => setShowGreenery((v) => !v)}
-                className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                  showGreenery
-                    ? 'bg-slate-900 dark:bg-sky-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Trees className="h-3.5 w-3.5" />
-                Cây xanh
-              </button>
+            <button
+              type="button"
+              aria-pressed={showGreenery}
+              onClick={() => setShowGreenery((v) => !v)}
+              className={`hb-chip hb-chip-plain h-8 px-2.5 text-[11px] ${showGreenery ? 'is-active' : ''}`}
+            >
+              <Trees className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+              Cây xanh
+            </button>
 
-              <button
-                type="button"
-                onClick={handleCycleLighting}
-                className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                {lightingMode === 'night' ? (
-                  <Moon className="h-3.5 w-3.5 text-sky-400" />
-                ) : lightingMode === 'golden' ? (
-                  <Sunset className="h-3.5 w-3.5 text-orange-500" />
-                ) : (
-                  <Sun className="h-3.5 w-3.5 text-amber-500" />
-                )}
-                {lightingMode === 'day'
-                  ? 'Ban ngày'
-                  : lightingMode === 'golden'
-                    ? 'Hoàng hôn'
-                    : 'Ban đêm'}
-              </button>
+            <button
+              type="button"
+              onClick={handleCycleLighting}
+              title="Chuyển ánh sáng: Ban ngày → Hoàng hôn → Ban đêm"
+              className="hb-chip hb-chip-plain h-8 px-2.5 text-[11px]"
+            >
+              {lightingMode === 'night' ? (
+                <Moon className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+              ) : lightingMode === 'golden' ? (
+                <Sunset className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+              ) : (
+                <Sun className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+              )}
+              {lightingMode === 'day' ? 'Ban ngày' : lightingMode === 'golden' ? 'Hoàng hôn' : 'Ban đêm'}
+            </button>
 
-              <button
-                type="button"
-                onClick={handleCaptureImage}
-                className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Lưu ảnh
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={handleCaptureImage}
+              className="hb-chip hb-chip-plain h-8 px-2.5 text-[11px]"
+            >
+              <Download className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+              Lưu ảnh
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Drawing-sheet caption (editorial plate) */}
+      {!selectedBlock && !tourActive && (
+        <div className="hb-surface pointer-events-none fixed bottom-[84px] left-4 z-[820] hidden max-w-[276px] border border-[var(--hb-line-strong)] px-3.5 py-2.5 lg:block">
+          <p className="hb-eyebrow">Bản vẽ 01 · Toàn cảnh khuôn viên</p>
+          <p className="hb-serif mt-1 text-[13.5px] italic leading-snug text-[var(--hb-ink)]">
+            33 khối nhà · 7 cầu nối · 3,9 ha bên bờ Sông Đà
+          </p>
+          <p className="hb-muted mt-1.5 font-mono text-[9.5px] tracking-[0.08em]">
+            TỶ LỆ 1:1 · HƯỚNG NHÌN {String(cameraBearingDeg).padStart(3, '0')}°
+          </p>
+        </div>
+      )}
+
       {/* ================================================================
-          ENTRANCE ROUTE PANEL (NOMINATIM + OSRM -> GLOWING 3D ROUTE)
+          PANELS & MODALS (styled by their own components)
          ================================================================ */}
       <EntranceRoutePanel
         open={routePanelOpen}
@@ -856,9 +980,6 @@ export default function App() {
         }}
       />
 
-      {/* ================================================================
-          GUIDED 3D TOUR STORY BAR
-         ================================================================ */}
       <GuidedTourBar
         active={tourActive}
         stepIndex={tourStep}
@@ -867,9 +988,6 @@ export default function App() {
         onClose={() => setTourActive(false)}
       />
 
-      {/* ================================================================
-          SMART BUILDING SIDE DRAWER (OPEN-ROOF DIRECTORY, BOOKING, AI VOICE, HOTLINE)
-         ================================================================ */}
       {!tourActive && (
         <BuildingInspector
           block={selectedBlock}
@@ -880,9 +998,6 @@ export default function App() {
         />
       )}
 
-      {/* ================================================================
-          DEPARTMENT & BLOCK SEARCH MODAL
-         ================================================================ */}
       <DepartmentSearchModal
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -890,9 +1005,6 @@ export default function App() {
         onRouteToBlock={handleRouteToBlock}
       />
 
-      {/* ================================================================
-          GOOGLE AI STUDIO & LIVE 3D DRONE VIDEO RECORDER MODAL
-         ================================================================ */}
       <AIStudioModal
         open={aiStudioOpen}
         initialTab={aiStudioTab}
@@ -905,9 +1017,6 @@ export default function App() {
         onRouteToBlock={handleRouteToBlock}
       />
 
-      {/* ================================================================
-          5TH-PARTY DIGITAL HEALTH & PATIENT BOOKING MODAL
-         ================================================================ */}
       <DigitalHealthModal
         open={digitalHealthOpen}
         initialTab={digitalHealthTab}
@@ -916,9 +1025,6 @@ export default function App() {
         onRouteToBlock={handleRouteToBlock}
       />
 
-      {/* ================================================================
-          PATIENT CHECKUP JOURNEY (OFFLINE, DATASET-DRIVEN)
-         ================================================================ */}
       <PatientJourneyPanel
         open={patientJourneyOpen}
         onClose={() => setPatientJourneyOpen(false)}
@@ -933,18 +1039,12 @@ export default function App() {
         }}
       />
 
-      {/* ================================================================
-          EMERGENCY 24/7 CARD (WORKS WITHOUT NETWORK / WEBGL / AI)
-         ================================================================ */}
       <EmergencyCard
         open={emergencyOpen}
         onClose={() => setEmergencyOpen(false)}
         onRouteToBlock={handleRouteToBlock}
       />
 
-      {/* ================================================================
-          WEBGL GUIDE POPUP — opens automatically when WebGL is unavailable
-         ================================================================ */}
       <WebGLEnableModal
         open={webglPopupOpen}
         contextLost={webglContextLost}
@@ -955,9 +1055,6 @@ export default function App() {
         }}
       />
 
-      {/* ================================================================
-          HOSPITAL 12/2026 PROFILE, CENTRAL PARTNERS & FREE APIs MODAL
-         ================================================================ */}
       <HospitalInfoModal
         open={infoOpen}
         initialTab={infoInitialTab}

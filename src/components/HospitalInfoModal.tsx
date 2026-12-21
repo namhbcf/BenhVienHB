@@ -90,23 +90,26 @@ export function HospitalInfoModal({
       role="dialog"
       aria-modal="true"
       aria-label="Hồ sơ thực tế 12/2026, mạng lưới đối tác tuyến Trung ương và dữ liệu miễn phí"
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-4"
+      className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--hb-ink) 58%, transparent)' }}
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-2xl"
+        className="hb-sheet flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 px-5 py-4">
-          <div>
-            <div className="text-xs font-semibold text-sky-700 dark:text-sky-400">
+        {/* Header — bìa hồ sơ: nhãn mono, tên bệnh viện serif, địa chỉ mực nhạt */}
+        <div className="hb-panel-head relative flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
+          <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-[3px] bg-[var(--hb-brand)]" />
+          <div className="min-w-0">
+            <div className="hb-eyebrow text-[var(--hb-brand)]">
               {HOSPITAL_PROFILE_2026.grade} · {HOSPITAL_PROFILE_2026.updatedLabel} · Thành lập 1948
             </div>
-            <h2 className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="hb-display mt-1.5 text-xl sm:text-[26px]">
               {HOSPITAL_PROFILE_2026.officialName}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="hb-muted mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed">
+              <MapPin aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--hb-accent)]" />
               {HOSPITAL_PROFILE_2026.address2026}
             </p>
           </div>
@@ -114,14 +117,16 @@ export function HospitalInfoModal({
             type="button"
             aria-label="Đóng hồ sơ bệnh viện"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] border border-[var(--hb-line)] text-[var(--hb-muted)] transition-colors hover:bg-[var(--hb-surface-2)] hover:text-[var(--hb-ink)]"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Segmented Tabs */}
-        <div className="flex flex-wrap items-center gap-1 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-5 py-2">
+        {/* Tabs — mục lục sổ tay, gạch chân đỏ gạch cho mục đang mở */}
+        <div
+          className="flex flex-wrap items-center border-b border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-5 sm:px-6"
+        >
           {[
             { id: 'overview', label: 'Tổng quan 12/2026' },
             { id: 'partners', label: 'Đối tác & Y tế số' },
@@ -132,12 +137,9 @@ export function HospitalInfoModal({
             <button
               key={t.id}
               type="button"
+              aria-selected={tab === t.id}
               onClick={() => setTab(t.id as HospitalInfoTab)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                tab === t.id
-                  ? 'bg-slate-900 dark:bg-sky-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-              }`}
+              className="hb-tab"
             >
               {t.label}
             </button>
@@ -145,11 +147,11 @@ export function HospitalInfoModal({
         </div>
 
         {/* Body */}
-        <div className="hb-scroll flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="hb-scroll flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
           {tab === 'overview' && (
             <>
               {/* Key metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] border border-[var(--hb-line)] bg-[var(--hb-line)] sm:grid-cols-4">
                 {[
                   { label: 'Giường thực kê', value: HOSPITAL_PROFILE_2026.actualBeds, sub: `Kế hoạch: ${HOSPITAL_PROFILE_2026.plannedBeds}` },
                   { label: 'Cơ cấu khoa phòng', value: HOSPITAL_PROFILE_2026.totalDepartments, sub: '10 P · 27 LS · 8 CLS' },
@@ -158,15 +160,15 @@ export function HospitalInfoModal({
                 ].map((metric) => (
                   <div
                     key={metric.label}
-                    className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 p-3"
+                    className="bg-[var(--hb-surface)] p-3.5"
                   >
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <div className="hb-eyebrow leading-snug whitespace-normal">
                       {metric.label}
                     </div>
-                    <div className="mt-1 text-lg font-bold text-slate-900 dark:text-white tabular-nums">
+                    <div className="hb-serif mt-1.5 text-[24px] leading-none font-semibold text-[var(--hb-ink)] tabular-nums">
                       {metric.value}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    <div className="hb-muted mt-1.5 font-mono text-[10px] leading-snug tracking-tight tabular-nums">
                       {metric.sub}
                     </div>
                   </div>
@@ -174,82 +176,82 @@ export function HospitalInfoModal({
               </div>
 
               {/* Live Weather & Air Quality Card */}
-              <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
-                    <CloudSun className="h-4 w-4 text-sky-700 dark:text-sky-400" />
+              <div className="hb-sheet-flat p-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <div className="hb-title flex items-center gap-2 text-[15px]">
+                    <CloudSun aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-gold)]" />
                     Thời tiết & Không khí trực tiếp (Đồng bộ 3D)
                   </div>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="hb-muted font-mono text-[10px] tracking-wide">
                     {weather ? weather.source : 'Đang đồng bộ Open-Meteo...'}
                   </span>
                 </div>
                 {weather ? (
-                  <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--hb-line)] pt-3.5 sm:grid-cols-4">
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">Nhiệt độ</div>
-                      <div className="font-bold text-slate-900 dark:text-white tabular-nums">
+                      <div className="hb-eyebrow">Nhiệt độ</div>
+                      <div className="mt-1 text-[13px] font-semibold text-[var(--hb-ink)] tabular-nums">
                         {weather.temperatureC}°C · {weather.weatherLabel}
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">Độ ẩm & Gió</div>
-                      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1 tabular-nums">
-                        <Wind className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
+                      <div className="hb-eyebrow">Độ ẩm & Gió</div>
+                      <div className="mt-1 flex items-center gap-1 text-[13px] font-semibold text-[var(--hb-ink)] tabular-nums">
+                        <Wind aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--hb-brand)]" />
                         {weather.humidityPct}% · {weather.windKmh} km/h
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">Chỉ số US AQI</div>
-                      <div className="font-bold text-slate-900 dark:text-white tabular-nums">
+                      <div className="hb-eyebrow">Chỉ số US AQI</div>
+                      <div className="mt-1 text-[13px] font-semibold text-[var(--hb-ink)] tabular-nums">
                         {weather.usAqi ?? '—'} ({aqiMeta.label})
                       </div>
                     </div>
                     <div>
-                      <div className="text-slate-500 dark:text-slate-400">Bụi mịn PM2.5 / UV</div>
-                      <div className="font-bold text-slate-900 dark:text-white tabular-nums">
+                      <div className="hb-eyebrow">Bụi mịn PM2.5 / UV</div>
+                      <div className="mt-1 text-[13px] font-semibold text-[var(--hb-ink)] tabular-nums">
                         {weather.pm25 ?? '—'} µg/m³ · UV {weather.uvIndex ?? '—'}
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                  <p className="hb-soft mt-3 border-t border-[var(--hb-line)] pt-3 text-xs leading-relaxed">
                     Đang tải thông số khí tượng thực tế từ Open-Meteo (GMT+7)...
                   </p>
                 )}
               </div>
 
               {/* Official contact & address */}
-              <div className="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800 p-3.5 text-xs">
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-rose-400" />
-                  <div>
-                    <div className="font-semibold text-slate-900 dark:text-white">
+              <div className="hb-sheet-flat space-y-3.5 p-4 text-xs">
+                <div className="flex items-start gap-3">
+                  <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-accent)]" />
+                  <div className="min-w-0">
+                    <div className="text-[13px] leading-snug font-semibold text-[var(--hb-ink)]">
                       {HOSPITAL_PROFILE_2026.address2026}
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400">
+                    <div className="hb-muted mt-1 leading-relaxed">
                       Địa chỉ trước sáp nhập: {HOSPITAL_PROFILE_2026.legacyAddress}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <Phone className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                  <div>
-                    <span className="text-slate-500 dark:text-slate-400">Tổng đài CSKH / Hướng dẫn: </span>
+                <div className="flex items-start gap-3 border-t border-[var(--hb-line)] pt-3.5">
+                  <Phone aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
+                  <div className="min-w-0 leading-relaxed">
+                    <span className="hb-muted">Tổng đài CSKH / Hướng dẫn: </span>
                     <a
                       href={`tel:${HOSPITAL_PROFILE_2026.hotline.replace(/\./g, '')}`}
-                      className="font-bold text-slate-900 dark:text-white hover:underline tabular-nums"
+                      className="hb-link text-[13px] tabular-nums"
                     >
                       {HOSPITAL_PROFILE_2026.hotline}
                     </a>
-                    <span className="ml-2 text-slate-500 dark:text-slate-400">· {HOSPITAL_PROFILE_2026.workingHours}</span>
+                    <span className="hb-muted block sm:inline sm:ml-2">· {HOSPITAL_PROFILE_2026.workingHours}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <Building2 className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
-                  <div className="text-slate-600 dark:text-slate-300">
+                <div className="flex items-start gap-3 border-t border-[var(--hb-line)] pt-3.5">
+                  <Building2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hb-muted)]" />
+                  <div className="hb-soft leading-relaxed">
                     Tọa độ chuẩn OSM (way #{HOSPITAL_PROFILE_2026.osmWayId}):{' '}
-                    <span className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
+                    <span className="font-mono text-[11px] font-semibold text-[var(--hb-ink)] tabular-nums">
                       {CAMPUS_GEO_ORIGIN.lat.toFixed(5)}°N, {CAMPUS_GEO_ORIGIN.lng.toFixed(5)}°E
                     </span>
                   </div>
@@ -257,32 +259,32 @@ export function HospitalInfoModal({
               </div>
 
               {/* Quick external links */}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 border-t border-[var(--hb-line)] pt-4">
                 <a
                   href={`https://www.google.com/maps/dir/?api=1&destination=${CAMPUS_GEO_ORIGIN.lat},${CAMPUS_GEO_ORIGIN.lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-sky-700"
+                  className="hb-btn hb-btn-primary px-3.5 py-2"
                 >
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
                   Chỉ đường Google Maps
                 </a>
                 <a
                   href={`https://www.openstreetmap.org/way/${HOSPITAL_PROFILE_2026.osmWayId}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700"
+                  className="hb-btn hb-btn-ghost px-3.5 py-2"
                 >
-                  <Globe className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
+                  <Globe aria-hidden="true" className="h-3.5 w-3.5 text-[var(--hb-brand)]" />
                   OpenStreetMap
                 </a>
                 <a
                   href={HOSPITAL_PROFILE_2026.website}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700"
+                  className="hb-btn hb-btn-ghost px-3.5 py-2"
                 >
-                  <ExternalLink className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 text-[var(--hb-brand)]" />
                   Cổng thông tin BV
                 </a>
               </div>
@@ -293,35 +295,35 @@ export function HospitalInfoModal({
             <div className="space-y-5">
               {/* Central-Level Hospital Network */}
               <div>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Handshake className="h-4 w-4 text-sky-700 dark:text-sky-400" />
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="mb-3 flex items-center gap-2 border-b border-[var(--hb-line)] pb-2">
+                  <Handshake aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
+                  <h3 className="hb-title text-[15px] leading-snug">
                     Mạng lưới Đối tác Bệnh viện Tuyến Trung ương & Bệnh viện Vệ tinh
                   </h3>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {CENTRAL_HOSPITAL_PARTNERS.map((p) => (
                     <div
                       key={p.id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 p-3.5"
+                      className="hb-sheet-flat flex flex-col justify-between p-4"
                     >
                       <div>
-                        <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+                        <div className="hb-eyebrow text-[var(--hb-accent)]">
                           {p.tier}
                         </div>
-                        <div className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
+                        <div className="hb-title mt-1.5 text-[15px] leading-snug">
                           {p.name}
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p className="hb-soft mt-1.5 text-xs leading-relaxed">
                           {p.scope}
                         </p>
-                        <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="hb-muted mt-2 text-[11px] leading-relaxed">
                           Chuyên khoa: {p.specialties.join(' · ')}
                         </div>
                       </div>
                       {onFocusBlock && (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
-                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--hb-line)] pt-2.5">
+                          <span className="hb-eyebrow mr-1">
                             Xem trên 3D:
                           </span>
                           {p.linkedBlockIds.map((bId) => (
@@ -332,7 +334,7 @@ export function HospitalInfoModal({
                                 onFocusBlock(bId);
                                 onClose();
                               }}
-                              className="rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 font-mono text-[11px] font-bold text-red-600 dark:text-rose-400 hover:border-sky-500 transition-colors"
+                              className="hb-chip px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--hb-accent)]"
                             >
                               {bId}
                             </button>
@@ -346,32 +348,32 @@ export function HospitalInfoModal({
 
               {/* Digital Health Architecture (Vietnam Digital Awards) */}
               <div>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <Cpu className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="mb-3 flex items-center gap-2 border-b border-[var(--hb-line)] pb-2">
+                  <Cpu aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
+                  <h3 className="hb-title text-[15px] leading-snug">
                     Hạ tầng Chuyển đổi số Y tế (EMR · HIS · LIS · PACS)
                   </h3>
                 </div>
-                <div className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <div className="hb-sheet-flat divide-y divide-[var(--hb-line)] overflow-hidden">
                   {DIGITAL_HEALTH_SYSTEMS.map((sys) => (
                     <div
                       key={sys.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5"
+                      className="flex flex-col justify-between gap-2 px-4 py-3 sm:flex-row sm:items-center"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400">
+                          <span className="rounded-[2px] border border-[var(--hb-line-strong)] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[var(--hb-brand)]">
                             {sys.code}
                           </span>
-                          <span className="text-xs font-bold text-slate-900 dark:text-white">
+                          <span className="text-[13px] font-semibold text-[var(--hb-ink)]">
                             {sys.name}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                            <Award className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--hb-gold)]">
+                            <Award aria-hidden="true" className="h-3 w-3 shrink-0" />
                             {sys.badge}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p className="hb-soft mt-1 text-xs leading-relaxed">
                           {sys.description}
                         </p>
                       </div>
@@ -382,7 +384,7 @@ export function HospitalInfoModal({
                             onFocusBlock(sys.linkedBlockId!);
                             onClose();
                           }}
-                          className="shrink-0 self-start sm:self-center rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="hb-chip shrink-0 self-start font-mono text-[11px] font-bold sm:self-center"
                         >
                           Nhà {sys.linkedBlockId}
                         </button>
@@ -394,23 +396,23 @@ export function HospitalInfoModal({
 
               {/* Payment, Banking, Insurance & Citizen ID Partners */}
               <div>
-                <h3 className="text-xs font-bold text-slate-900 dark:text-white mb-2.5">
+                <h3 className="hb-title mb-3 border-b border-[var(--hb-line)] pb-2 text-[15px] leading-snug">
                   Đối tác Thanh toán số, Bảo hiểm & Định danh Công dân (Bên thứ 5)
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {ECOSYSTEM_PARTNERS.map((ep) => (
                     <div
                       key={ep.id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 p-3"
+                      className="flex flex-col justify-between border-l-2 border-[var(--hb-gold)] bg-[var(--hb-surface-2)] py-2.5 pr-3 pl-3.5"
                     >
                       <div>
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        <div className="hb-eyebrow">
                           {ep.category}
                         </div>
-                        <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white">
+                        <div className="mt-1 text-[13px] font-semibold text-[var(--hb-ink)]">
                           {ep.name}
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p className="hb-soft mt-1 text-xs leading-relaxed">
                           {ep.summary}
                         </p>
                       </div>
@@ -421,7 +423,7 @@ export function HospitalInfoModal({
                             onClose();
                             onOpenDigitalHealth(ep.modalTab!);
                           }}
-                          className="mt-2.5 self-start text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:underline"
+                          className="hb-link mt-2.5 self-start text-[11px]"
                         >
                           {ep.actionLabel} →
                         </button>
@@ -437,26 +439,26 @@ export function HospitalInfoModal({
             <div className="space-y-5">
               {/* 4-step Patient Checkup Guide */}
               <div>
-                <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--hb-line)] pb-2">
+                  <h3 className="hb-title text-[15px] leading-snug">
                     Quy trình đi khám 4 bước chuẩn tại Bệnh viện
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {PATIENT_CHECKUP_STEPS.map((item) => (
                     <div
                       key={item.step}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/50 p-3"
+                      className="hb-sheet-flat flex flex-col justify-between p-4"
                     >
                       <div>
-                        <div className="text-[11px] font-mono font-bold text-sky-700 dark:text-sky-400">
+                        <div className="font-mono text-[11px] font-bold tracking-[0.08em] text-[var(--hb-accent)] uppercase">
                           Bước {item.step}
                         </div>
-                        <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white">
+                        <div className="hb-title mt-1 text-[15px] leading-snug">
                           {item.title}
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p className="hb-soft mt-1.5 text-xs leading-relaxed">
                           {item.detail}
                         </p>
                       </div>
@@ -467,9 +469,9 @@ export function HospitalInfoModal({
                             onFocusBlock(item.blockId);
                             onClose();
                           }}
-                          className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200 hover:text-sky-700 dark:hover:text-sky-400"
+                          className="hb-link mt-3 inline-flex items-center gap-1.5 self-start border-t border-[var(--hb-line)] pt-2.5 text-[11px]"
                         >
-                          <Compass className="h-3 w-3 text-sky-700 dark:text-sky-400" />
+                          <Compass aria-hidden="true" className="h-3 w-3 shrink-0" />
                           Xem vị trí {item.blockLabel} trên 3D
                         </button>
                       )}
@@ -480,24 +482,24 @@ export function HospitalInfoModal({
 
               {/* 1948-2026 Timeline */}
               <div>
-                <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--hb-line)] pb-2">
+                  <h3 className="hb-title text-[15px] leading-snug">
                     Chặng đường 78 năm xây dựng & phát triển (1948 – 2026)
                   </h3>
                 </div>
 
-                <div className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <div className="border-l-2 border-[var(--hb-brand)]">
                   {HOSPITAL_HISTORY_MILESTONES.map((m) => (
                     <div
                       key={m.year}
-                      className="grid grid-cols-1 sm:grid-cols-[100px_1fr] gap-1.5 sm:gap-3 px-3.5 py-2.5"
+                      className="grid grid-cols-1 gap-1 border-b border-[var(--hb-line)] px-4 py-3 last:border-b-0 sm:grid-cols-[84px_1fr] sm:gap-4"
                     >
-                      <div className="font-mono text-xs font-bold text-sky-800 dark:text-sky-400 tabular-nums">
+                      <div className="font-mono text-[13px] font-bold text-[var(--hb-brand)] tabular-nums">
                         {m.year}
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">{m.title}</div>
-                        <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <div className="text-[13px] leading-snug font-semibold text-[var(--hb-ink)]">{m.title}</div>
+                        <p className="hb-soft mt-1 text-xs leading-relaxed">
                           {m.detail}
                         </p>
                       </div>
@@ -512,16 +514,16 @@ export function HospitalInfoModal({
             <div className="space-y-5">
               {/* Ban Giám đốc Bệnh viện */}
               <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <Users className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--hb-line)] pb-2">
+                  <h3 className="hb-title flex items-center gap-2 text-[15px] leading-snug">
+                    <Users aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
                     Ban Giám đốc Bệnh viện Đa khoa Hòa Bình ({HOSPITAL_LEADERSHIP_2026.length} lãnh đạo)
                   </h3>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="hb-eyebrow">
                     Bấm khoa/phòng để bay tới tòa nhà 3D
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {HOSPITAL_LEADERSHIP_2026.map((leader) => (
                     <button
                       key={leader.id}
@@ -532,20 +534,20 @@ export function HospitalInfoModal({
                           onClose();
                         }
                       }}
-                      className="flex flex-col justify-between rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/35 p-3 text-left transition-colors hover:border-sky-400 dark:hover:border-sky-600"
+                      className="flex flex-col justify-between rounded-[4px] border border-[var(--hb-line)] border-t-2 border-t-[var(--hb-brand)] bg-[var(--hb-surface-2)] p-3.5 text-left transition-colors hover:border-[var(--hb-line-strong)] hover:border-t-[var(--hb-accent)] hover:bg-[var(--hb-surface-3)]"
                     >
                       <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
+                        <div className="hb-eyebrow leading-snug whitespace-normal text-[var(--hb-brand)]">
                           {leader.role}
                         </div>
-                        <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white">
+                        <div className="hb-title mt-1.5 text-sm leading-snug">
                           {leader.titleAndName}
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                        <p className="hb-soft mt-1.5 text-xs leading-relaxed">
                           {leader.specialtyNote}
                         </p>
                       </div>
-                      <div className="mt-2 pt-1.5 border-t border-sky-200/60 dark:border-sky-900/60 font-mono text-[11px] font-bold text-red-600 dark:text-rose-400">
+                      <div className="mt-3 border-t border-[var(--hb-line)] pt-2 font-mono text-[11px] font-bold text-[var(--hb-accent)]">
                         {leader.floorLabel} →
                       </div>
                     </button>
@@ -555,10 +557,11 @@ export function HospitalInfoModal({
 
               {/* 27 Khoa Lâm sàng */}
               <div>
-                <h3 className="text-xs font-bold text-red-700 dark:text-rose-400 mb-2">
+                <h3 className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.1em] text-[var(--hb-accent)] uppercase">
+                  <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 bg-[var(--hb-accent)]" />
                   Khối Lâm sàng ({HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical.length} khoa)
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical.map((d, i) => {
                     const loc = DEPARTMENT_BLOCK_MAP[d];
                     return (
@@ -571,16 +574,16 @@ export function HospitalInfoModal({
                             onClose();
                           }
                         }}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-left text-xs text-slate-800 dark:text-slate-200 transition-colors hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/70 dark:hover:bg-slate-800"
+                        className="flex items-center justify-between gap-2 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] px-2.5 py-1.5 text-left text-xs text-[var(--hb-ink)] transition-colors hover:border-[var(--hb-line-strong)] hover:bg-[var(--hb-surface-2)]"
                       >
                         <span className="min-w-0 truncate">
-                          <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                          <span className="mr-1.5 font-mono text-[11px] text-[var(--hb-muted)] tabular-nums">
                             {i + 1}.
                           </span>
                           {d}
                         </span>
                         {loc && (
-                          <span className="shrink-0 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-red-600 dark:text-rose-400 tabular-nums">
+                          <span className="shrink-0 rounded-[2px] border border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--hb-accent)] tabular-nums">
                             {loc.blockId} · {loc.floorLabel}
                           </span>
                         )}
@@ -592,10 +595,11 @@ export function HospitalInfoModal({
 
               {/* 8 Khoa Cận lâm sàng */}
               <div>
-                <h3 className="text-xs font-bold text-sky-700 dark:text-sky-400 mb-2">
+                <h3 className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.1em] text-[var(--hb-brand)] uppercase">
+                  <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 bg-[var(--hb-brand)]" />
                   Khối Cận lâm sàng ({HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical.length} khoa)
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical.map((d, i) => {
                     const loc = DEPARTMENT_BLOCK_MAP[d];
                     return (
@@ -608,16 +612,16 @@ export function HospitalInfoModal({
                             onClose();
                           }
                         }}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-left text-xs text-slate-800 dark:text-slate-200 transition-colors hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/70 dark:hover:bg-slate-800"
+                        className="flex items-center justify-between gap-2 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] px-2.5 py-1.5 text-left text-xs text-[var(--hb-ink)] transition-colors hover:border-[var(--hb-line-strong)] hover:bg-[var(--hb-surface-2)]"
                       >
                         <span className="min-w-0 truncate">
-                          <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                          <span className="mr-1.5 font-mono text-[11px] text-[var(--hb-muted)] tabular-nums">
                             {i + 1}.
                           </span>
                           {d}
                         </span>
                         {loc && (
-                          <span className="shrink-0 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-400 tabular-nums">
+                          <span className="shrink-0 rounded-[2px] border border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--hb-brand)] tabular-nums">
                             {loc.blockId} · {loc.floorLabel}
                           </span>
                         )}
@@ -629,10 +633,11 @@ export function HospitalInfoModal({
 
               {/* 10 Phòng chức năng */}
               <div>
-                <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                <h3 className="mb-2.5 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.1em] text-[var(--hb-ink-soft)] uppercase">
+                  <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 bg-[var(--hb-muted)]" />
                   Khối Phòng chức năng ({HOSPITAL_PROFILE_2026.departmentsBreakdown.functional.length} phòng)
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {HOSPITAL_PROFILE_2026.departmentsBreakdown.functional.map((d, i) => {
                     const loc = DEPARTMENT_BLOCK_MAP[d];
                     return (
@@ -645,16 +650,16 @@ export function HospitalInfoModal({
                             onClose();
                           }
                         }}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-left text-xs text-slate-800 dark:text-slate-200 transition-colors hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/70 dark:hover:bg-slate-800"
+                        className="flex items-center justify-between gap-2 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface)] px-2.5 py-1.5 text-left text-xs text-[var(--hb-ink)] transition-colors hover:border-[var(--hb-line-strong)] hover:bg-[var(--hb-surface-2)]"
                       >
                         <span className="min-w-0 truncate">
-                          <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                          <span className="mr-1.5 font-mono text-[11px] text-[var(--hb-muted)] tabular-nums">
                             {i + 1}.
                           </span>
                           {d}
                         </span>
                         {loc && (
-                          <span className="shrink-0 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300 tabular-nums">
+                          <span className="shrink-0 rounded-[2px] border border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--hb-ink-soft)] tabular-nums">
                             {loc.blockId} · {loc.floorLabel}
                           </span>
                         )}
@@ -667,9 +672,9 @@ export function HospitalInfoModal({
           )}
 
           {tab === 'sources' && (
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="hb-soft max-w-xl text-xs leading-relaxed">
                   Kết nối dữ liệu thực tế chuẩn kiến trúc 3D mở mái, Google Gemini AI, OpenStreetMap, OSRM và thời tiết miễn phí:
                 </p>
                 {onRefreshOsm && (
@@ -677,9 +682,9 @@ export function HospitalInfoModal({
                     type="button"
                     onClick={onRefreshOsm}
                     disabled={refreshingOsm}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60"
+                    className="hb-btn hb-btn-soft shrink-0 px-3 py-1.5 text-[11px]"
                   >
-                    <RefreshCw className={`h-3 w-3 ${refreshingOsm ? 'animate-spin' : ''}`} />
+                    <RefreshCw aria-hidden="true" className={`h-3 w-3 ${refreshingOsm ? 'animate-spin' : ''}`} />
                     {refreshingOsm ? 'Đang đồng bộ...' : 'Cập nhật OSM'}
                   </button>
                 )}
@@ -713,18 +718,19 @@ export function HospitalInfoModal({
               ].map((item) => (
                 <div
                   key={item.name}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 px-3.5 py-2.5"
+                  className="hb-sheet-flat flex flex-col items-start justify-between gap-2 px-4 py-3 sm:flex-row sm:gap-4"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-[13px] leading-snug font-semibold text-[var(--hb-ink)]">
+                      <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" />
                       {item.name}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <div className="hb-soft mt-1 text-xs leading-relaxed">
                       {item.detail}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--hb-line)] bg-[var(--hb-surface-2)] px-2 py-1 font-mono text-[10px] font-semibold tracking-wide whitespace-nowrap text-[var(--hb-brand)]">
+                    <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--hb-ok)]" />
                     {item.status}
                   </span>
                 </div>
@@ -732,6 +738,7 @@ export function HospitalInfoModal({
             </div>
           )}
         </div>
+
       </div>
     </div>
   );

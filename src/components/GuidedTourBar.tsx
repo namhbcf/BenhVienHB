@@ -24,81 +24,129 @@ export function GuidedTourBar({
   return (
     <aside
       aria-label="Tham quan khuôn viên 3D có thuyết minh"
-      className="fixed bottom-20 left-3.5 md:left-[72px] z-[860] w-[356px] max-w-[calc(100vw-28px)] overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl shadow-2xl"
+      className="hb-sheet hb-rise fixed bottom-20 left-3.5 md:left-[72px] z-[860] w-[356px] max-w-[calc(100vw-28px)] overflow-hidden"
     >
-      <div className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 px-4 py-3">
-        <div className="min-w-0">
-          <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-400">
-            {stop.subtitle}
+      {/* Masthead rule: pine + ochre */}
+      <div className="flex h-[3px]" aria-hidden="true">
+        <span className="h-full w-[76%]" style={{ backgroundColor: 'var(--hb-brand)' }} />
+        <span className="h-full flex-1" style={{ backgroundColor: 'var(--hb-gold)' }} />
+      </div>
+
+      {/* Stop heading — like a numbered entry in a walking-tour booklet */}
+      <div
+        className="flex items-start justify-between gap-3 px-4 pb-3.5 pt-3.5"
+        style={{
+          backgroundColor: 'var(--hb-surface-2)',
+          borderBottom: '1px solid var(--hb-line)',
+        }}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="hb-eyebrow min-w-0 flex-1 pt-1 text-[9.5px] leading-[1.65] tracking-[0.055em]">
+              {stop.subtitle}
+            </div>
+            <div
+              className="shrink-0 select-none text-right leading-none"
+              aria-hidden="true"
+            >
+              <span className="hb-serif text-[34px] font-medium italic tabular-nums" style={{ color: 'var(--hb-brand)' }}>
+                {String(stepIndex + 1).padStart(2, '0')}
+              </span>
+              <span
+                className="ml-1 font-mono text-[10px] font-medium tabular-nums"
+                style={{ color: 'var(--hb-muted)' }}
+              >
+                /{String(total).padStart(2, '0')}
+              </span>
+            </div>
           </div>
-          <h3 className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white leading-snug">
+          <h3 className="hb-title mt-1.5 pr-1 text-[18px] leading-[1.25]">
             {stop.title}
           </h3>
         </div>
+
         <button
           type="button"
           aria-label="Kết thúc tham quan 3D"
           onClick={onClose}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+          className="hb-btn hb-btn-ghost h-11 w-11 shrink-0 p-0 hover:bg-[var(--hb-surface-3)] sm:h-8 sm:w-8"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="px-4 py-3">
-        <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+      <div className="px-4 pb-4 pt-3.5">
+        <p
+          className="text-[13px] leading-[1.68]"
+          style={{ color: 'var(--hb-ink-soft)' }}
+        >
           {stop.description}
         </p>
-        <div className="mt-2.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+        <div
+          className="hb-serif mt-3 border-l-2 pl-2.5 text-[12.5px] font-medium italic leading-snug"
+          style={{ borderColor: 'var(--hb-gold)', color: 'var(--hb-gold)' }}
+        >
           {stop.highlightFact}
         </div>
 
-        {/* Step progress bar */}
-        <div className="mt-3 flex items-center gap-1" aria-hidden="true">
+        {/* Step progress bar — an index of ruled ticks, like a page-edge thumb index */}
+        <div
+          className="mt-3 flex items-stretch gap-1"
+          aria-hidden="true"
+          style={{ borderTop: '1px solid var(--hb-line)' }}
+        >
           {GUIDED_3D_TOUR_STOPS.map((item, idx) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onStepChange(idx)}
               aria-label={`Điểm dừng ${idx + 1}: ${item.title}`}
-              className={`h-1.5 flex-1 rounded-full transition-colors ${
-                idx === stepIndex
-                  ? 'bg-slate-900 dark:bg-sky-500'
-                  : idx < stepIndex
-                    ? 'bg-slate-400 dark:bg-slate-500'
-                    : 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600'
-              }`}
-            />
+              className="group flex h-11 flex-1 items-center pt-1.5"
+            >
+              <span
+                className={`block w-full rounded-[1px] transition-colors ${
+                  idx === stepIndex
+                    ? 'h-[5px] bg-[var(--hb-accent)]'
+                    : idx < stepIndex
+                      ? 'h-[3px] bg-[var(--hb-brand)] group-hover:bg-[var(--hb-brand-strong)]'
+                      : 'h-[3px] bg-[var(--hb-line-strong)] group-hover:bg-[var(--hb-muted)]'
+                }`}
+              />
+            </button>
           ))}
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="mt-1 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onOpenAiVoice(stop.blockId)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+            className="hb-btn hb-btn-soft h-11 shrink-0 gap-1.5 px-3 py-2 text-[12px] font-semibold whitespace-nowrap"
           >
-            <Volume2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <Volume2
+              className="h-3.5 w-3.5 shrink-0"
+              aria-hidden="true"
+              style={{ color: 'var(--hb-gold)' }}
+            />
             Thuyết minh AI
           </button>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               aria-label="Điểm dừng trước"
               onClick={() => onStepChange((stepIndex - 1 + total) % total)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="hb-btn hb-btn-ghost h-11 w-11 shrink-0 p-0"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               aria-label="Điểm dừng tiếp theo"
               onClick={() => onStepChange((stepIndex + 1) % total)}
-              className="flex items-center gap-1 rounded-lg bg-slate-900 dark:bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:hover:bg-sky-700 whitespace-nowrap"
+              className="hb-btn hb-btn-primary h-11 shrink-0 gap-1.5 px-3.5 py-2 text-[12px] font-semibold whitespace-nowrap"
             >
               Tiếp
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

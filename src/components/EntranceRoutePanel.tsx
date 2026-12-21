@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   Bike,
   Car,
@@ -89,21 +89,37 @@ export function EntranceRoutePanel({
     setSearchingAddr(false);
   };
 
+  const gateClass = (active: boolean, accent?: boolean) =>
+    `hb-chip min-h-11 justify-start whitespace-normal px-2.5 py-2 text-left text-[11.5px] leading-snug sm:min-h-10 ${
+      accent ? 'hb-chip-accent' : ''
+    } ${active ? 'is-active' : ''}`;
+
   return (
     <aside
       aria-label="Bảng dẫn đường vào từ bản đồ"
-      className="fixed top-20 right-3.5 sm:right-4 z-[850] flex max-h-[calc(100vh-148px)] w-[356px] max-w-[calc(100vw-28px)] flex-col overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-2xl"
+      className="hb-sheet hb-rise fixed top-[72px] right-3.5 sm:right-4 z-[850] flex max-h-[calc(100vh-88px)] w-[356px] max-w-[calc(100vw-28px)] flex-col overflow-hidden"
     >
+      {/* Masthead rule: pine + ochre, like the cover of a field guide */}
+      <div className="flex h-[3px] shrink-0" aria-hidden="true">
+        <span className="h-full w-[76%]" style={{ backgroundColor: 'var(--hb-brand)' }} />
+        <span className="h-full flex-1" style={{ backgroundColor: 'var(--hb-gold)' }} />
+      </div>
+
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 px-4 py-3">
+      <div
+        className="hb-panel-head flex items-start justify-between gap-3"
+        style={{ backgroundColor: 'var(--hb-surface-2)' }}
+      >
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Navigation className="h-4 w-4 text-sky-700 dark:text-sky-400 shrink-0" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-              Dẫn đường vào viện
-            </h2>
+            <Navigation
+              className="h-4 w-4 shrink-0"
+              aria-hidden="true"
+              style={{ color: 'var(--hb-brand)' }}
+            />
+            <h2 className="hb-title truncate text-[19px] leading-tight">Dẫn đường vào viện</h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="hb-eyebrow mt-2 text-[10px] leading-[1.55] tracking-[0.09em]">
             Tìm địa chỉ thực tế · Đường dẫn phát sáng trên mô hình 3D
           </p>
         </div>
@@ -111,39 +127,39 @@ export function EntranceRoutePanel({
           type="button"
           aria-label="Đóng bảng dẫn đường"
           onClick={onClose}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+          className="hb-btn hb-btn-ghost h-11 w-11 shrink-0 p-0 hover:bg-[var(--hb-surface-3)] sm:h-8 sm:w-8"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {/* Scrollable body */}
-      <div className="hb-scroll flex-1 overflow-y-auto px-4 py-3 space-y-3.5">
+      <div className="hb-scroll hb-selectable flex-1 overflow-y-auto px-4 py-4 space-y-5">
         {/* 1. Starting approach direction + real Nominatim address search */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-              1. Điểm xuất phát thực tế
-            </span>
+        <section>
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+            <h3 className="hb-title text-[13.5px] leading-tight">1. Điểm xuất phát thực tế</h3>
             <button
               type="button"
               aria-pressed={pickingOrigin}
               onClick={onTogglePickOrigin}
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                pickingOrigin
-                  ? 'bg-sky-700 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+              className={`hb-chip hb-chip-accent ml-auto min-h-11 shrink-0 px-2.5 text-[11.5px] sm:min-h-8 ${
+                pickingOrigin ? 'border-solid' : 'border-dashed'
               }`}
             >
-              <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+              <Crosshair className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {pickingOrigin ? 'Đang chấm...' : 'Chấm trên mô hình 3D'}
             </button>
           </div>
 
           {/* Free OpenStreetMap Nominatim real address search */}
-          <form onSubmit={handleAddressSearch} className="mb-2 flex items-center gap-1.5">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <form onSubmit={handleAddressSearch} className="mb-2 flex items-stretch gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+                aria-hidden="true"
+                style={{ color: 'var(--hb-muted)' }}
+              />
               <input
                 type="text"
                 value={addressQuery}
@@ -155,20 +171,23 @@ export function EntranceRoutePanel({
                   }
                 }}
                 placeholder="Tìm địa chỉ (VD: Bến xe, Chợ Phương Lâm...)"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/80 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-sky-600 focus:bg-white dark:focus:bg-slate-800 focus:outline-none"
+                className="hb-input h-11 pl-8 text-[12.5px] sm:h-10"
               />
             </div>
             <button
               type="submit"
               disabled={searchingAddr}
-              className="rounded-xl bg-slate-900 dark:bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-sky-700 disabled:opacity-50"
+              className="hb-btn hb-btn-primary h-11 shrink-0 px-3.5 text-[12px] sm:h-10"
             >
               {searchingAddr ? '...' : 'Tìm'}
             </button>
           </form>
 
           {addrResults.length > 0 && (
-            <div className="mb-2 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/75 dark:bg-sky-950/60 p-1.5 space-y-1">
+            <div
+              className="mb-2 overflow-hidden rounded-[4px] border"
+              style={{ backgroundColor: 'var(--hb-surface)', borderColor: 'var(--hb-line-strong)' }}
+            >
               {addrResults.map((item) => (
                 <button
                   key={item.id}
@@ -178,16 +197,22 @@ export function EntranceRoutePanel({
                     setAddressQuery(item.shortName);
                     setAddrResults([]);
                   }}
-                  className="block w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white dark:hover:bg-slate-800 transition-colors"
+                  className="block min-h-11 w-full border-b px-2.5 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-[var(--hb-surface-2)]"
+                  style={{ borderColor: 'var(--hb-line)' }}
                 >
-                  <div className="font-semibold text-slate-900 dark:text-white truncate">{item.shortName}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.displayName}</div>
+                  <div
+                    className="truncate text-[12.5px] font-semibold"
+                    style={{ color: 'var(--hb-ink)' }}
+                  >
+                    {item.shortName}
+                  </div>
+                  <div className="hb-muted mt-0.5 truncate text-[11px]">{item.displayName}</div>
                 </button>
               ))}
             </div>
           )}
           {addrEmpty && (
-            <p className="mb-2 text-[11px] text-amber-700 dark:text-amber-400">
+            <p className="hb-notice hb-notice-gold mb-2 px-2.5 py-2 text-[11.5px] leading-snug">
               Không tìm thấy địa chỉ này trên OSM — thử tên đường gần TP. Hòa Bình hoặc nhấn &ldquo;Chấm trên bản đồ&rdquo;.
             </p>
           )}
@@ -199,17 +224,28 @@ export function EntranceRoutePanel({
                 <button
                   key={o.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onSelectOrigin(o.id)}
-                  className={`rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                  className={`min-h-11 rounded-[4px] border px-2.5 py-2 text-left transition-colors hover:border-[color:var(--hb-line-strong)] hover:bg-[var(--hb-surface-2)] ${
                     active
-                      ? 'border-sky-600 bg-sky-50/90 dark:bg-sky-950/70 text-sky-950 dark:text-sky-200'
-                      : 'border-slate-200/90 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'border-[color:var(--hb-brand)] bg-[var(--hb-brand-soft)] hover:border-[color:var(--hb-brand)] hover:bg-[var(--hb-brand-soft)]'
+                      : 'border-[color:var(--hb-line)] bg-[var(--hb-surface)]'
                   }`}
                 >
-                  <div className="text-xs font-semibold leading-tight truncate">
+                  <div
+                    className={`truncate text-[12px] font-semibold leading-tight ${
+                      active
+                        ? 'text-[color:var(--hb-brand)]'
+                        : 'text-[color:var(--hb-ink)]'
+                    }`}
+                  >
                     {o.shortName}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  <div
+                    className={`mt-0.5 text-[11px] leading-snug ${
+                      active ? 'text-[color:var(--hb-brand)]' : 'hb-muted'
+                    }`}
+                  >
                     {o.id === 'cau_huu_nghi'
                       ? 'Hướng Hà Nội · QL6'
                       : o.id === 'cau_hoa_binh'
@@ -222,91 +258,78 @@ export function EntranceRoutePanel({
               );
             })}
           </div>
-        </div>
 
-        {/* 1b. Travel Mode (Live OSRM Driving / Bike / Foot) */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {(
-            [
-              { id: 'driving', label: 'Ô tô', Icon: Car },
-              { id: 'bike', label: 'Xe máy', Icon: Bike },
-              { id: 'foot', label: 'Đi bộ', Icon: Footprints },
-            ] as const
-          ).map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelectTravelMode(id)}
-              className={`flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-semibold transition-colors ${
-                travelMode === id
-                  ? 'border-slate-900 dark:border-sky-600 bg-slate-900 dark:bg-sky-600 text-white'
-                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
+          {/* 1b. Travel Mode (Live OSRM Driving / Bike / Foot) */}
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            {(
+              [
+                { id: 'driving', label: 'Ô tô', Icon: Car },
+                { id: 'bike', label: 'Xe máy', Icon: Bike },
+                { id: 'foot', label: 'Đi bộ', Icon: Footprints },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={travelMode === id}
+                onClick={() => onSelectTravelMode(id)}
+                className={`hb-chip min-h-11 justify-center gap-1.5 px-2 text-[12px] sm:min-h-10 ${
+                  travelMode === id ? 'is-active' : ''
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* 2. Entrance Gate selection */}
-        <div>
-          <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        <section>
+          <h3 className="hb-title mb-2.5 text-[13.5px] leading-snug">
             2. Cổng vào (Mặt tiền Đường Cù Chính Lan)
-          </span>
+          </h3>
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
+              aria-pressed={gateSelection === 'auto'}
               onClick={() => onSelectGate('auto')}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                gateSelection === 'auto'
-                  ? 'bg-slate-900 dark:bg-sky-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
+              className={gateClass(gateSelection === 'auto')}
             >
               Tự động chuẩn làn
             </button>
             <button
               type="button"
+              aria-pressed={gateSelection === 'gate1'}
               onClick={() => onSelectGate('gate1')}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                gateSelection === 'gate1'
-                  ? 'bg-red-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
+              className={gateClass(gateSelection === 'gate1', true)}
             >
               Cổng 1 · Ô tô/Cấp cứu
             </button>
             <button
               type="button"
+              aria-pressed={gateSelection === 'gate2'}
               onClick={() => onSelectGate('gate2')}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                gateSelection === 'gate2'
-                  ? 'bg-sky-700 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
+              className={gateClass(gateSelection === 'gate2')}
             >
               Cổng 2 · Xe máy KH
             </button>
             <button
               type="button"
+              aria-pressed={gateSelection === 'gate_rear'}
               onClick={() => onSelectGate('gate_rear')}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                gateSelection === 'gate_rear'
-                  ? 'bg-slate-800 dark:bg-slate-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
-              }`}
+              className={gateClass(gateSelection === 'gate_rear')}
             >
               Cổng sau · Vành đai
             </button>
           </div>
-        </div>
+        </section>
 
         {/* 3. Destination block inside hospital */}
-        <div>
+        <section>
           <label
             htmlFor="route-dest-select"
-            className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5"
+            className="hb-title mb-2 block text-[13.5px] leading-snug"
           >
             3. Khối nhà đích trong khuôn viên (33 khối)
           </label>
@@ -314,7 +337,7 @@ export function EntranceRoutePanel({
             id="route-dest-select"
             value={destinationBlockId}
             onChange={(e) => onSelectDestination(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 focus:border-sky-600 focus:outline-none"
+            className="hb-input h-11 text-[12.5px] font-medium sm:h-10"
           >
             {HOSPITAL_BLOCKS.map((b) => (
               <option key={b.id} value={b.id}>
@@ -323,18 +346,17 @@ export function EntranceRoutePanel({
             ))}
           </select>
 
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {QUICK_DESTINATIONS.map((id) => {
               const active = destinationBlockId === id;
               return (
                 <button
                   key={id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onSelectDestination(id)}
-                  className={`rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-red-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  className={`hb-chip hb-chip-accent min-h-11 min-w-11 px-2.5 font-mono text-[11.5px] font-semibold tabular-nums sm:min-h-9 sm:min-w-9 ${
+                    active ? 'is-active' : ''
                   }`}
                 >
                   {id}
@@ -342,33 +364,48 @@ export function EntranceRoutePanel({
               );
             })}
           </div>
-        </div>
+        </section>
 
         {/* 4. Route Summary & 3D Drive-in Simulation */}
         {route && (
-          <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/65 p-3 space-y-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <div>
-                <div className="text-base font-bold text-slate-900 dark:text-white tabular-nums">
-                  {route.estimatedMinutes} phút{' '}
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <section className="hb-inset space-y-3 p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="hb-display text-[27px] leading-none tabular-nums">
+                  {route.estimatedMinutes}{' '}
+                  <span
+                    className="hb-serif text-[15px] font-medium italic tracking-normal"
+                    style={{ color: 'var(--hb-ink-soft)' }}
+                  >
+                    phút
+                  </span>{' '}
+                  <span
+                    className="font-mono text-[11px] font-medium tracking-normal"
+                    style={{ color: 'var(--hb-muted)' }}
+                  >
                     ({formatDist(route.totalDistanceMeters)})
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="hb-muted mt-2 text-[11.5px] leading-relaxed">
                   Vào qua{' '}
-                  <span className="font-semibold text-slate-900 dark:text-white">
+                  <span className="font-semibold" style={{ color: 'var(--hb-ink)' }}>
                     {HOSPITAL_GATES[route.gateId].shortName}
                   </span>{' '}
                   · Nội viện {formatDist(route.internalDistanceMeters)}
                 </div>
               </div>
               {loadingOsrm ? (
-                <span className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
+                <span
+                  className="hb-eyebrow shrink-0 whitespace-nowrap leading-none"
+                  style={{ color: 'var(--hb-brand)' }}
+                >
                   Đồng bộ OSRM...
                 </span>
               ) : route.usedLiveOsrm ? (
-                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <span
+                  className="shrink-0 whitespace-nowrap rounded-[2px] border px-1.5 py-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em]"
+                  style={{ borderColor: 'var(--hb-line-strong)', color: 'var(--hb-brand)' }}
+                >
                   OSRM thực tế
                 </span>
               ) : null}
@@ -377,44 +414,54 @@ export function EntranceRoutePanel({
             <button
               type="button"
               onClick={onToggleDrive}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition-colors ${
-                driveAlongRoute
-                  ? 'bg-red-600 text-white hover:bg-red-700'
-                  : 'bg-sky-700 text-white hover:bg-sky-800'
+              className={`hb-btn min-h-11 w-full gap-2 px-3.5 py-2.5 text-[12.5px] leading-snug ${
+                driveAlongRoute ? 'hb-btn-accent' : 'hb-btn-primary'
               }`}
             >
               {driveAlongRoute ? (
                 <>
-                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <Square className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
                   Dừng mô phỏng lái xe vào 3D
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <Play className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
                   Mô phỏng lái xe từ đường vào cổng 3D
                 </>
               )}
             </button>
 
-            {/* Step-by-step entrance directions */}
-            <ol className="space-y-2 pt-1 border-t border-slate-200/80 dark:border-slate-800">
+            {/* Step-by-step entrance directions, set like numbered minutes */}
+            <ol className="border-t" style={{ borderColor: 'var(--hb-line)' }}>
               {route.steps.map((step, idx) => (
-                <li key={idx} className="flex items-start gap-2 text-xs">
+                <li
+                  key={idx}
+                  className="flex items-start gap-2.5 border-b py-2 text-[12.5px] last:border-b-0 last:pb-0"
+                  style={{ borderColor: 'var(--hb-line)' }}
+                >
                   <span
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-bold text-white ${
+                    className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] font-mono text-[10px] font-semibold tabular-nums"
+                    style={
                       step.phase === 'external'
-                        ? 'bg-sky-700'
+                        ? { backgroundColor: 'var(--hb-brand)', color: 'var(--hb-on-brand)' }
                         : step.phase === 'gate'
-                          ? 'bg-red-600'
-                          : 'bg-slate-700 dark:bg-slate-600'
-                    }`}
+                          ? { backgroundColor: 'var(--hb-accent)', color: 'var(--hb-on-accent)' }
+                          : {
+                              backgroundColor: 'var(--hb-surface-3)',
+                              color: 'var(--hb-ink)',
+                              boxShadow: 'inset 0 0 0 1px var(--hb-line)',
+                            }
+                    }
+                    aria-hidden="true"
                   >
                     {idx + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-slate-800 dark:text-slate-200 leading-snug">{step.instruction}</div>
+                    <div className="leading-snug" style={{ color: 'var(--hb-ink-soft)' }}>
+                      {step.instruction}
+                    </div>
                     {step.distanceMeters > 0 && (
-                      <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <div className="hb-muted mt-1 font-mono text-[10.5px] tabular-nums">
                         {formatDist(step.distanceMeters)}
                       </div>
                     )}
@@ -423,32 +470,46 @@ export function EntranceRoutePanel({
               ))}
             </ol>
 
-            {/* Color legend */}
-            <div className="flex items-center gap-4 pt-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2 w-4 rounded-full bg-[#4285f4] ring-1 ring-[#1756b8]" />
+            {/* Color legend — swatches mirror the actual route colours drawn in the 3D scene */}
+            <div
+              className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t pt-2.5 text-[11px]"
+              style={{ borderColor: 'var(--hb-line)', color: 'var(--hb-muted)' }}
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  className="inline-block h-[3px] w-5 shrink-0 rounded-[1px]"
+                  style={{ backgroundColor: '#4285f4', boxShadow: '0 0 0 1px #1756b8' }}
+                  aria-hidden="true"
+                />
                 Đường phố ngoài
               </span>
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2 w-4 rounded-full bg-[#1a73e8] ring-1 ring-blue-900" />
+              <span className="flex items-center gap-2">
+                <span
+                  className="inline-block h-[3px] w-5 shrink-0 rounded-[1px]"
+                  style={{ backgroundColor: '#1a73e8', boxShadow: '0 0 0 1px #1e40af' }}
+                  aria-hidden="true"
+                />
                 Lối vào cổng & nội viện
               </span>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Quick Reference to real GPS coordinates & direct Google Maps Directions */}
-        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-          <span className="flex items-center gap-1 font-mono">
-            <Compass className="h-3.5 w-3.5 text-slate-400" />
+        <div
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t pt-3 text-[11px]"
+          style={{ borderColor: 'var(--hb-line)' }}
+        >
+          <span className="hb-muted flex items-center gap-1.5 font-mono text-[10.5px]">
+            <Compass className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {CAMPUS_GEO_ORIGIN.lat.toFixed(5)}°N, {CAMPUS_GEO_ORIGIN.lng.toFixed(5)}°E
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <a
               href={`https://www.openstreetmap.org/way/${HOSPITAL_PROFILE_2026.osmWayId}`}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-slate-600 dark:text-slate-300 hover:underline"
+              className="hb-link text-[11px]"
             >
               OSM
             </a>
@@ -456,7 +517,7 @@ export function EntranceRoutePanel({
               href={`https://www.google.com/maps/dir/?api=1&destination=${CAMPUS_GEO_ORIGIN.lat},${CAMPUS_GEO_ORIGIN.lng}`}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-sky-700 dark:text-sky-400 hover:underline"
+              className="hb-link text-[11px]"
             >
               Google Maps → Cổng 1
             </a>

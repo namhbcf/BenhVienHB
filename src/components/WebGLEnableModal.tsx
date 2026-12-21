@@ -140,53 +140,79 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
       aria-modal="true"
       aria-labelledby="webgl-enable-title"
       aria-describedby="webgl-enable-desc"
-      className="fixed inset-0 z-[1090] flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[1090] flex items-center justify-center p-3 sm:p-4"
+      style={{ backgroundColor: 'rgba(8, 19, 16, 0.68)' }}
       onClick={onClose}
     >
       <div
-        className="hb-scroll flex max-h-[94vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border border-white/60 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+        className="hb-sheet hb-rise flex max-h-[94vh] w-full max-w-[560px] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-start gap-3 border-b border-slate-200 bg-gradient-to-r from-sky-50 to-indigo-50 px-5 py-4 dark:border-slate-800 dark:from-slate-900 dark:to-slate-900">
-          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-700 text-white">
-            <MonitorSmartphone className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2
-              id="webgl-enable-title"
-              className="text-base font-bold leading-tight text-slate-900 dark:text-white sm:text-lg"
+        {/* Masthead rule: pine + ochre */}
+        <div className="flex h-[3px] shrink-0" aria-hidden="true">
+          <span className="h-full w-[76%]" style={{ backgroundColor: 'var(--hb-brand)' }} />
+          <span className="h-full flex-1" style={{ backgroundColor: 'var(--hb-gold)' }} />
+        </div>
+
+        {/* Header — an advisory notice from the guide */}
+        <div
+          className="hb-panel-head relative shrink-0 px-5 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5"
+          style={{ backgroundColor: 'var(--hb-surface-2)', borderBottom: '1px solid var(--hb-line)' }}
+        >
+          <div className="flex items-start gap-3 sm:gap-4">
+            <span
+              className="mt-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded-[3px] sm:flex"
+              style={{ backgroundColor: 'var(--hb-brand)', color: 'var(--hb-on-brand)' }}
             >
-              {contextLost ? 'Kết nối đồ họa 3D vừa bị gián đoạn' : 'Chỉ một bước để xem mô hình 3D'}
-            </h2>
-            <p
-              id="webgl-enable-desc"
-              className="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300"
-            >
-              {contextLost
-                ? 'Trình duyệt vừa tạm dừng GPU (thường do máy ngủ hoặc driver khởi động lại). Nhấn nút bên dưới để dựng lại mô hình 3D.'
-                : 'Trình duyệt hiện tại chưa bật WebGL nên chưa vẽ được mô hình 3D. Không cần làm gì phức tạp — bấm nút bên dưới, trang sẽ tự mở ở chế độ 3D đã bật sẵn WebGL.'}
-            </p>
+              <MonitorSmartphone className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="hb-eyebrow mb-2 pr-12 leading-[1.6] tracking-[0.14em] sm:pr-10">
+                Hướng dẫn bật WebGL
+              </div>
+              <h2
+                id="webgl-enable-title"
+                className="hb-display pr-10 text-[22px] leading-[1.2] sm:pr-0 sm:text-[26px]"
+              >
+                {contextLost ? 'Kết nối đồ họa 3D vừa bị gián đoạn' : 'Chỉ một bước để xem mô hình 3D'}
+              </h2>
+              <p
+                id="webgl-enable-desc"
+                className="mt-2.5 text-[13px] leading-[1.7] sm:pr-2"
+                style={{ color: 'var(--hb-ink-soft)' }}
+              >
+                {contextLost
+                  ? 'Trình duyệt vừa tạm dừng GPU (thường do máy ngủ hoặc driver khởi động lại). Nhấn nút bên dưới để dựng lại mô hình 3D.'
+                  : 'Trình duyệt hiện tại chưa bật WebGL nên chưa vẽ được mô hình 3D. Không cần làm gì phức tạp — bấm nút bên dưới, trang sẽ tự mở ở chế độ 3D đã bật sẵn WebGL.'}
+              </p>
+            </div>
           </div>
           <button
             ref={closeRef}
             type="button"
             aria-label="Đóng hướng dẫn bật WebGL"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="hb-btn hb-btn-ghost absolute right-3 top-3 h-11 w-11 border-transparent p-0 hover:bg-[var(--hb-surface-3)] sm:right-4 sm:top-4 sm:h-9 sm:w-9"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-3.5 px-5 py-4">
+        <div className="hb-scroll hb-selectable flex-1 overflow-y-auto px-5 py-4 space-y-4 sm:px-6 sm:py-5">
           {/* ONE-CLICK primary action (Windows) */}
           {isWindows && (
-            <div className="rounded-2xl border-2 border-sky-600 bg-sky-50/70 p-3.5 dark:border-sky-500 dark:bg-sky-950/40">
+            <div
+              className="rounded-[4px] border p-3.5 sm:p-4"
+              style={{
+                backgroundColor: 'var(--hb-brand-soft)',
+                borderColor: 'var(--hb-line)',
+                borderLeft: '3px solid var(--hb-brand)',
+              }}
+            >
               <button
                 type="button"
                 onClick={handleOneClickLaunch}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-800 sm:text-base"
+                className="hb-btn hb-btn-primary min-h-[52px] w-full gap-2.5 px-4 py-3.5 text-[14px] leading-snug sm:text-[15px]"
               >
                 <Rocket className="h-5 w-5 shrink-0" aria-hidden="true" />
                 {launchState === 'opening'
@@ -194,23 +220,39 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
                   : 'Mở ngay bản 3D (tự bật WebGL)'}
               </button>
               {launchState === 'idle' ? (
-                <p className="mt-2 text-center text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p
+                  className="mx-auto mt-3 max-w-[46ch] text-center text-[12px] leading-[1.7]"
+                  style={{ color: 'var(--hb-ink-soft)' }}
+                >
                   Một cửa sổ Chrome mới sẽ hiện mô hình 3D toàn khuôn viên. Nếu trình duyệt hỏi
                   &ldquo;Mở ứng dụng?&rdquo;, chọn <strong>Mở liên kết</strong> (có thể tích
                   &ldquo;Luôn cho phép&rdquo; để lần sau không hỏi lại).
                 </p>
               ) : launchState === 'opening' ? (
-                <p className="mt-2 text-center text-xs text-sky-800 dark:text-sky-200" role="status">
+                <p
+                  className="mt-3 text-center text-[12px] leading-relaxed"
+                  role="status"
+                  style={{ color: 'var(--hb-brand)' }}
+                >
                   Đang khởi động cửa sổ 3D...
                 </p>
               ) : (
-                <div role="status" className="mt-2 rounded-lg bg-white/80 px-3 py-2 text-xs leading-relaxed text-slate-700 dark:bg-slate-900/70 dark:text-slate-200">
+                <div
+                  role="status"
+                  className="mt-3 rounded-[3px] border px-3 py-2.5 text-[12px] leading-[1.7]"
+                  style={{
+                    backgroundColor: 'var(--hb-gold-soft)',
+                    borderColor: 'var(--hb-line)',
+                    borderLeft: '3px solid var(--hb-gold)',
+                    color: 'var(--hb-ink-soft)',
+                  }}
+                >
                   Cửa sổ 3D chưa hiện? Bấm đúp biểu tượng{' '}
-                  <strong>“Benh vien 3D (WebGL)”</strong> trên Desktop, hoặc mở{' '}
+                  <strong style={{ color: 'var(--hb-ink)' }}>“Benh vien 3D (WebGL)”</strong> trên Desktop, hoặc mở{' '}
                   <button
                     type="button"
                     onClick={handleOneClickLaunch}
-                    className="font-semibold text-sky-700 underline dark:text-sky-300"
+                    className="hb-link inline-block px-0.5 py-1.5 text-[12px] underline"
                   >
                     thử lại nút này
                   </button>
@@ -225,14 +267,12 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
             <button
               type="button"
               onClick={handleRetry}
-              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-                isWindows
-                  ? 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
-                  : 'bg-sky-700 text-white hover:bg-sky-800'
+              className={`hb-btn min-h-11 flex-1 gap-2 px-4 py-2.5 text-[13.5px] font-semibold leading-snug ${
+                isWindows ? 'hb-btn-ghost' : 'hb-btn-primary'
               }`}
             >
               <RefreshCw
-                className={`h-4 w-4 ${retryState === 'checking' ? 'animate-spin' : ''}`}
+                className={`h-4 w-4 shrink-0 ${retryState === 'checking' ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
               {retryState === 'checking'
@@ -245,9 +285,9 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
               href="https://get.webgl.org/"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              className="hb-btn hb-btn-ghost min-h-11 gap-1.5 px-3.5 py-2.5 text-[13.5px] font-semibold leading-snug"
             >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
               Kiểm tra WebGL
             </a>
           </div>
@@ -255,9 +295,13 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
           {retryState === 'still-blocked' && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-3 text-xs leading-relaxed text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+              className="hb-notice hb-notice-accent flex items-start gap-2.5 px-3.5 py-3 text-[12.5px] leading-[1.7]"
             >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <ShieldAlert
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+                style={{ color: 'var(--hb-accent)' }}
+              />
               <span>
                 Trình duyệt này vẫn chưa bật WebGL. Cách dễ nhất:{' '}
                 {isWindows ? 'bấm nút “Mở ngay bản 3D” ở trên hoặc biểu tượng ngoài Desktop. ' : ''}
@@ -267,33 +311,52 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
           )}
 
           {/* Collapsible manual guide — keeps the popup simple for non-technical visitors */}
-          <details className="group rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
+          <details
+            className="group rounded-[4px] border"
+            style={{ backgroundColor: 'var(--hb-surface)', borderColor: 'var(--hb-line-strong)' }}
+          >
+            <summary
+              className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 text-[13px] font-semibold leading-snug marker:hidden [&::-webkit-details-marker]:hidden"
+              style={{ color: 'var(--hb-ink)' }}
+            >
               <span>Không tự mở được? Hướng dẫn thủ công cho {guide.name}</span>
               <ChevronDown
                 className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
                 aria-hidden="true"
+                style={{ color: 'var(--hb-muted)' }}
               />
             </summary>
-            <div className="border-t border-slate-200 px-3.5 pb-3.5 pt-3 dark:border-slate-700">
-              <ol className="space-y-2">
+            <div
+              className="border-t px-3.5 pb-3.5 pt-3.5"
+              style={{ borderColor: 'var(--hb-line)', backgroundColor: 'var(--hb-surface-2)' }}
+            >
+              <ol className="space-y-2.5">
                 {guide.steps.map((step, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-2.5 text-[13px] leading-relaxed text-slate-700 dark:text-slate-200"
+                    className="flex items-start gap-2.5 text-[13px] leading-[1.65]"
+                    style={{ color: 'var(--hb-ink-soft)' }}
                   >
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-700 font-mono text-[11px] font-bold text-white">
+                    <span
+                      className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] font-mono text-[10px] font-semibold tabular-nums"
+                      style={{ backgroundColor: 'var(--hb-brand)', color: 'var(--hb-on-brand)' }}
+                      aria-hidden="true"
+                    >
                       {idx + 1}
                     </span>
                     <span>{step}</span>
                   </li>
                 ))}
               </ol>
-              <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="hb-notice hb-notice-gold mt-3.5 flex items-start gap-2.5 px-3 py-2.5 text-[12px] leading-[1.7]">
+                <ShieldAlert
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                  style={{ color: 'var(--hb-gold)' }}
+                />
                 <span>
                   Kiểm tra nhanh: gõ{' '}
-                  <span className="whitespace-nowrap rounded bg-white/70 px-1 font-mono text-[11px] dark:bg-slate-900/70">
+                  <span className="hb-kbd whitespace-nowrap text-[11px]">
                     chrome://gpu
                   </span>{' '}
                   vào ô địa chỉ — mục <em>WebGL</em> phải ghi “Hardware accelerated” hoặc “Available”.
@@ -303,21 +366,24 @@ export function WebGLEnableModal({ open, contextLost = false, onClose, onRetry }
               <a
                 href="./launch-3d.cmd"
                 download="launch-3d.cmd"
-                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                className="hb-link mt-3.5 inline-flex items-center gap-1.5 py-1 text-[12px]"
               >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Tải công cụ mở nhanh cho máy Windows khác
               </a>
             </div>
           </details>
 
-          <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <div
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t pt-3.5 text-[11.5px]"
+            style={{ borderColor: 'var(--hb-line)', color: 'var(--hb-muted)' }}
+          >
             <span>Cần hỗ trợ? Gọi tổng đài bệnh viện</span>
             <a
               href="tel:0353919595"
-              className="inline-flex items-center gap-1.5 font-mono font-bold text-sky-700 hover:underline dark:text-sky-400"
+              className="hb-link inline-flex min-h-11 items-center gap-1.5 py-1.5 font-mono text-[12px] font-semibold tabular-nums sm:min-h-0 sm:py-0.5"
             >
-              <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+              <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               0353.919.595
             </a>
           </div>

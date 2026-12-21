@@ -54,23 +54,39 @@ export function EmergencyCard({ open, onClose, onRouteToBlock }: EmergencyCardPr
       aria-modal="true"
       aria-labelledby="emergency-title"
       aria-describedby="emergency-subtitle"
-      className="fixed inset-0 z-[1080] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs sm:p-4"
+      className="fixed inset-0 z-[1080] flex items-center justify-center bg-[rgba(8,20,17,0.68)] p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="hb-scroll flex max-h-[90vh] w-full max-w-xl flex-col overflow-y-auto rounded-2xl border-2 border-rose-300 bg-white shadow-2xl dark:border-rose-900 dark:bg-slate-900"
+        className="hb-scroll flex max-h-[92vh] w-full max-w-xl flex-col overflow-y-auto rounded-[6px] border border-[var(--hb-line-strong)] border-t-[4px] border-t-[var(--hb-accent)] bg-[var(--hb-surface)] text-[var(--hb-ink)] shadow-[var(--hb-shadow)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 rounded-t-2xl bg-rose-600 px-5 py-4 text-white">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
-              <Ambulance className="h-5 w-5" aria-hidden="true" />
+        {/* ===== Đầu thẻ: dải đỏ gạch, tiêu đề serif ===== */}
+        <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-[3px] bg-[var(--hb-accent)] text-[var(--hb-on-accent)]">
+              <Ambulance className="h-6 w-6" aria-hidden="true" />
             </span>
-            <div>
-              <h2 id="emergency-title" className="text-base font-bold leading-tight sm:text-lg">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="font-mono text-[11px] font-bold tracking-[0.16em] text-[var(--hb-accent)]">
+                  MỤC CẤP CỨU
+                </span>
+                <span className="h-px w-5 bg-[var(--hb-line-strong)]" aria-hidden="true" />
+                <span className="hb-eyebrow whitespace-nowrap text-[11px] leading-relaxed text-[var(--hb-ink-soft)]">
+                  Sổ tay chỉ dẫn
+                </span>
+              </div>
+              <h2
+                id="emergency-title"
+                className="hb-display mt-1 text-[24px] leading-[1.12] sm:text-[28px]"
+              >
                 {guidance.headline}
               </h2>
-              <p id="emergency-subtitle" className="mt-1 text-xs font-medium text-rose-50">
+              <p
+                id="emergency-subtitle"
+                className="mt-1.5 text-[13px] font-medium leading-snug text-[var(--hb-ink-soft)]"
+              >
                 {guidance.subheadline} · Dùng được khi mất mạng
               </p>
             </div>
@@ -80,47 +96,48 @@ export function EmergencyCard({ open, onClose, onRouteToBlock }: EmergencyCardPr
             type="button"
             aria-label="Đóng thẻ cấp cứu"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/20"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-[var(--hb-line-strong)] text-[var(--hb-ink-soft)] transition-colors hover:bg-[var(--hb-surface-2)] hover:text-[var(--hb-ink)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-4">
-          <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-5 px-5 pb-5">
+          {/* ===== Hai số điện thoại: 115 nổi bật bằng đỏ gạch ===== */}
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {guidance.contacts.map((contact) => (
               <a
                 key={contact.id}
                 href={`tel:${contact.tel}`}
-                className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${
+                className={`flex min-h-16 items-start gap-3 rounded-[4px] border p-3.5 transition-colors ${
                   contact.primary
-                    ? 'border-rose-600 bg-rose-50 hover:bg-rose-100 dark:border-rose-500 dark:bg-rose-950/50 dark:hover:bg-rose-950'
-                    : 'border-slate-200 bg-slate-50 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70 dark:hover:bg-slate-800'
+                    ? 'border-[var(--hb-accent)] bg-[var(--hb-accent-soft)] hover:border-[var(--hb-accent-strong)]'
+                    : 'border-[var(--hb-line-strong)] bg-[var(--hb-surface-2)] hover:border-[var(--hb-brand)] hover:bg-[var(--hb-surface-3)]'
                 }`}
               >
                 <span
-                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                  className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[3px] ${
                     contact.primary
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-slate-700 text-white dark:bg-slate-600'
+                      ? 'bg-[var(--hb-accent)] text-[var(--hb-on-accent)]'
+                      : 'border border-[var(--hb-line-strong)] bg-[var(--hb-surface)] text-[var(--hb-brand)]'
                   }`}
                 >
-                  <Phone className="h-4 w-4" aria-hidden="true" />
+                  <Phone className="h-[18px] w-[18px]" aria-hidden="true" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                  <span className="hb-eyebrow block text-[11px] leading-relaxed text-[var(--hb-ink-soft)]">
                     {contact.label}
                   </span>
                   <span
-                    className={`block font-mono text-xl font-bold tabular-nums ${
+                    className={`mt-1 block font-mono font-bold leading-none tabular-nums ${
                       contact.primary
-                        ? 'text-rose-700 dark:text-rose-300'
-                        : 'text-slate-900 dark:text-white'
+                        ? 'text-[32px] tracking-[-0.02em] text-[var(--hb-accent)]'
+                        : 'text-[25px] tracking-[-0.01em] text-[var(--hb-ink)]'
                     }`}
                   >
                     {contact.number}
                   </span>
-                  <span className="mt-1 block text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                  <span className="mt-2 block text-[12.5px] leading-relaxed text-[var(--hb-ink-soft)]">
                     {contact.description}
                   </span>
                 </span>
@@ -128,32 +145,42 @@ export function EmergencyCard({ open, onClose, onRouteToBlock }: EmergencyCardPr
             ))}
           </div>
 
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
-              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* ===== Lưu ý vàng son ===== */}
+          <div className="hb-notice hb-notice-gold">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--hb-ink)]">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--hb-gold)]" aria-hidden="true" />
               Trong tình huống nguy kịch
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--hb-ink-soft)]">
               {guidance.disclaimer}
             </p>
           </div>
 
+          {/* ===== Các bước tới Nhà B4: đánh số kiểu biên bản ===== */}
           <div>
-            <div className="mb-2 flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-              <MapPin className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-              Đường tới {guidance.emergencyBlockCode} · {guidance.emergencyBlockName}
+            <div className="mb-2 flex items-start gap-2">
+              <MapPin className="mt-1 h-4 w-4 shrink-0 text-[var(--hb-accent)]" aria-hidden="true" />
+              <h3 className="hb-title text-[17px] leading-snug">
+                Đường tới {guidance.emergencyBlockCode} · {guidance.emergencyBlockName}
+              </h3>
             </div>
-            <ol className="space-y-2">
+            <ol className="border-t border-[var(--hb-line)]">
               {guidance.steps.map((step, idx) => (
-                <li key={step.title} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-600 font-mono text-[11px] font-bold text-white">
+                <li
+                  key={step.title}
+                  className="flex items-start gap-3 border-b border-[var(--hb-line)] py-3"
+                >
+                  <span
+                    className="w-6 shrink-0 pt-px font-mono text-[19px] font-semibold leading-none tabular-nums text-[var(--hb-accent)]"
+                    aria-hidden="true"
+                  >
                     {idx + 1}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                    <div className="text-[14px] font-semibold leading-snug text-[var(--hb-ink)]">
                       {step.title}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--hb-ink-soft)]">
                       {step.detail}
                     </p>
                   </div>
@@ -162,18 +189,19 @@ export function EmergencyCard({ open, onClose, onRouteToBlock }: EmergencyCardPr
             </ol>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-              <ListChecks className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          {/* ===== Chuẩn bị trên đường đi ===== */}
+          <div className="hb-inset p-3.5">
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--hb-ink)]">
+              <ListChecks className="h-4 w-4 shrink-0 text-[var(--hb-brand)]" aria-hidden="true" />
               Chuẩn bị trên đường đi
             </div>
-            <ul className="mt-1.5 space-y-1">
+            <ul className="mt-2 space-y-1.5">
               {guidance.preparation.map((item) => (
                 <li
                   key={item}
-                  className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200"
+                  className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[var(--hb-ink-soft)]"
                 >
-                  <span aria-hidden="true" className="mt-1 h-1 w-1 shrink-0 rounded-full bg-slate-500" />
+                  <span aria-hidden="true" className="mt-[8px] h-[2px] w-2.5 shrink-0 bg-[var(--hb-gold)]" />
                   {item}
                 </li>
               ))}
@@ -183,35 +211,36 @@ export function EmergencyCard({ open, onClose, onRouteToBlock }: EmergencyCardPr
           {!guidance.dataComplete && (
             <p
               role="alert"
-              className="flex items-center gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+              className="hb-notice hb-notice-accent flex items-center gap-2 text-[13px] font-semibold leading-snug"
             >
-              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--hb-accent)]" aria-hidden="true" />
               Dữ liệu khối cấp cứu chưa đầy đủ — vui lòng gọi 115.
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          {/* ===== Hành động ===== */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <button
               type="button"
               onClick={() => {
                 onRouteToBlock(guidance.emergencyBlockId);
                 onClose();
               }}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-rose-700"
+              className="hb-btn hb-btn-accent min-h-12 flex-1 px-4 py-3 text-[15px] font-bold"
             >
-              <Navigation className="h-4 w-4" aria-hidden="true" />
+              <Navigation className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               Dẫn đường tới {guidance.emergencyBlockCode}
             </button>
             <a
               href="tel:115"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-rose-600 px-4 py-3 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+              className="hb-btn min-h-12 flex-1 border-2 border-[var(--hb-accent)] bg-transparent px-4 py-3 text-[15px] font-bold text-[var(--hb-accent)] hover:bg-[var(--hb-accent-soft)] sm:flex-none"
             >
-              <HeartPulse className="h-4 w-4" aria-hidden="true" />
+              <HeartPulse className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
               Gọi 115
             </a>
           </div>
 
-          <p className="text-center text-[10px] text-slate-500 dark:text-slate-400">
+          <p className="border-t border-[var(--hb-line)] pt-3 text-center font-mono text-[11px] leading-relaxed tracking-[0.03em] text-[var(--hb-muted)]">
             {guidance.lastVerified} · Cổng vào: {guidance.gateName}
           </p>
         </div>

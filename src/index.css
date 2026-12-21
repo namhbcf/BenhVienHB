@@ -1,5 +1,86 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   BVHB DESIGN SYSTEM — "Sổ tay chỉ dẫn" (Wayfinding Field Guide)
+   --------------------------------------------------------------------------
+   Chủ đích: không dùng glassmorphism, gradient tím-xanh, pill bo tròn hay
+   màu mè kiểu giao diện do AI sinh. Bảng màu lấy từ giấy mực, xanh thông
+   (pine teal) của bệnh viện công, đỏ gạch cho cấp cứu, vàng son cho lưu ý.
+   Chữ tiêu đề dùng serif Lora (có bộ dấu tiếng Việt); chữ giao diện dùng
+   Be Vietnam Pro; mã hiệu/đánh số dùng JetBrains Mono.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Paper & ink */
+  --hb-bg: #f1ede4;
+  --hb-surface: #fbf9f4;
+  --hb-surface-2: #ece7db;
+  --hb-surface-3: #e2dbcb;
+  --hb-ink: #14231f;
+  --hb-ink-soft: #33463f;
+  --hb-muted: #64736c;
+  --hb-line: rgba(20, 35, 31, 0.16);
+  --hb-line-strong: rgba(20, 35, 31, 0.34);
+
+  /* Hospital pine teal */
+  --hb-brand: #0c4a43;
+  --hb-brand-strong: #07332e;
+  --hb-brand-soft: #dce8e2;
+  --hb-on-brand: #f8f4ea;
+
+  /* Emergency brick */
+  --hb-accent: #b33a2b;
+  --hb-accent-strong: #8e2c20;
+  --hb-accent-soft: #f5ddd6;
+  --hb-on-accent: #fffaf5;
+
+  /* Ochre note */
+  --hb-gold: #8f6f25;
+  --hb-gold-soft: #f3ead2;
+
+  --hb-ok: #2f6b4f;
+  --hb-ok-soft: #dcebe2;
+
+  --hb-shadow: 0 22px 48px -30px rgba(12, 32, 27, 0.55), 0 2px 4px rgba(12, 32, 27, 0.06);
+  --hb-shadow-sm: 0 8px 22px -16px rgba(12, 32, 27, 0.45);
+  --hb-radius: 4px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --hb-bg: #0c1512;
+  --hb-surface: #111d19;
+  --hb-surface-2: #17261f;
+  --hb-surface-3: #1e3129;
+  --hb-ink: #ede7da;
+  --hb-ink-soft: #c9c5b8;
+  --hb-muted: #8e9e95;
+  --hb-line: rgba(237, 231, 218, 0.16);
+  --hb-line-strong: rgba(237, 231, 218, 0.34);
+
+  --hb-brand: #7cc3b2;
+  --hb-brand-strong: #a3dccd;
+  --hb-brand-soft: #16332c;
+  --hb-on-brand: #081712;
+
+  --hb-accent: #e57a66;
+  --hb-accent-strong: #f0937f;
+  --hb-accent-soft: #3a1f1a;
+  --hb-on-accent: #1c0d0a;
+
+  --hb-gold: #d9b56a;
+  --hb-gold-soft: #2c2617;
+
+  --hb-ok: #82c7a0;
+  --hb-ok-soft: #163026;
+
+  --hb-shadow: 0 24px 52px -28px rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.35);
+  --hb-shadow-sm: 0 10px 24px -16px rgba(0, 0, 0, 0.7);
+}
 
 @layer base {
   html,
@@ -10,11 +91,19 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+    background: var(--hb-bg);
+    color: var(--hb-ink);
+    font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   .font-mono {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .font-display {
+    font-family: "Lora", "Be Vietnam Pro", Georgia, "Times New Roman", serif;
   }
 
   button:focus-visible,
@@ -23,12 +112,15 @@
   select:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #0284c7;
+    outline: 2px solid var(--hb-brand);
     outline-offset: 2px;
   }
 
-  /* Respect the OS "reduce motion" setting: the 3D camera also checks this via
-     matchMedia, but CSS transitions/animations must stop as well. */
+  ::selection {
+    background: var(--hb-brand);
+    color: var(--hb-on-brand);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -40,7 +132,448 @@
   }
 }
 
-/* Subtle custom scrollbars for panels */
+@layer components {
+  /* ---------- Typography helpers ---------- */
+  .hb-eyebrow {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--hb-muted);
+  }
+
+  .hb-display {
+    font-family: "Lora", Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--hb-ink);
+    line-height: 1.12;
+  }
+
+  .hb-title {
+    font-family: "Lora", Georgia, serif;
+    font-weight: 600;
+    color: var(--hb-ink);
+    letter-spacing: -0.01em;
+  }
+
+  .hb-serif {
+    font-family: "Lora", Georgia, serif;
+  }
+
+  .hb-italic {
+    font-family: "Lora", Georgia, serif;
+    font-style: italic;
+  }
+
+  .hb-muted {
+    color: var(--hb-muted);
+  }
+
+  .hb-soft {
+    color: var(--hb-ink-soft);
+  }
+
+  .hb-brand-text {
+    color: var(--hb-brand);
+  }
+
+  .hb-accent-text {
+    color: var(--hb-accent);
+  }
+
+  /* ---------- Surfaces ---------- */
+  .hb-sheet {
+    background: var(--hb-surface);
+    color: var(--hb-ink);
+    border: 1px solid var(--hb-line-strong);
+    border-radius: 6px;
+    box-shadow: var(--hb-shadow);
+  }
+
+  .hb-sheet-flat {
+    background: var(--hb-surface);
+    color: var(--hb-ink);
+    border: 1px solid var(--hb-line);
+    border-radius: var(--hb-radius);
+  }
+
+  .hb-inset {
+    background: var(--hb-surface-2);
+    color: var(--hb-ink);
+    border: 1px solid var(--hb-line);
+    border-radius: var(--hb-radius);
+  }
+
+  .hb-panel-head {
+    border-bottom: 1px solid var(--hb-line);
+    padding: 14px 16px 12px;
+  }
+
+  .hb-panel-foot {
+    border-top: 1px solid var(--hb-line);
+    background: var(--hb-surface-2);
+  }
+
+  /* ---------- Buttons ---------- */
+  .hb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    padding: 0.5rem 0.8rem;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .hb-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .hb-btn-primary {
+    background: var(--hb-brand);
+    color: var(--hb-on-brand);
+    border-color: var(--hb-brand);
+  }
+
+  .hb-btn-primary:hover {
+    background: var(--hb-brand-strong);
+    border-color: var(--hb-brand-strong);
+  }
+
+  .dark .hb-btn-primary:hover {
+    background: var(--hb-brand);
+    border-color: var(--hb-brand);
+    filter: brightness(1.08);
+  }
+
+  .hb-btn-accent {
+    background: var(--hb-accent);
+    border-color: var(--hb-accent);
+    color: var(--hb-on-accent);
+  }
+
+  .hb-btn-accent:hover {
+    background: var(--hb-accent-strong);
+    border-color: var(--hb-accent-strong);
+  }
+
+  .dark .hb-btn-accent:hover {
+    filter: brightness(1.08);
+  }
+
+  .hb-btn-ghost {
+    background: transparent;
+    border-color: var(--hb-line-strong);
+    color: var(--hb-ink);
+  }
+
+  .hb-btn-ghost:hover {
+    background: var(--hb-surface-2);
+  }
+
+  .hb-btn-soft {
+    background: var(--hb-surface-2);
+    border-color: var(--hb-line);
+    color: var(--hb-ink);
+  }
+
+  .hb-btn-soft:hover {
+    border-color: var(--hb-line-strong);
+    background: var(--hb-surface-3);
+  }
+
+  .hb-link {
+    color: var(--hb-brand);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .hb-link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  /* ---------- Chips / segmented / tabs ---------- */
+  .hb-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border: 1px solid var(--hb-line-strong);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--hb-ink-soft);
+    padding: 0.3rem 0.6rem;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .hb-chip:hover {
+    background: var(--hb-surface-2);
+    color: var(--hb-ink);
+  }
+
+  .hb-chip[aria-pressed="true"],
+  .hb-chip.is-active {
+    background: var(--hb-brand);
+    border-color: var(--hb-brand);
+    color: var(--hb-on-brand);
+  }
+
+  .hb-chip-accent[aria-pressed="true"],
+  .hb-chip-accent.is-active {
+    background: var(--hb-accent);
+    border-color: var(--hb-accent);
+    color: var(--hb-on-accent);
+  }
+
+  /* Borderless chip for use inside a segmented dock / toolbar */
+  .hb-chip.hb-chip-plain {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .hb-chip.hb-chip-plain:hover {
+    background: var(--hb-surface-2);
+    color: var(--hb-ink);
+  }
+
+  .hb-chip.hb-chip-plain.is-active,
+  .hb-chip.hb-chip-plain[aria-pressed="true"] {
+    background: var(--hb-brand);
+    border-color: transparent;
+    color: var(--hb-on-brand);
+  }
+
+  .hb-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--hb-muted);
+    padding: 0.65rem 0.15rem;
+    margin-right: 1.1rem;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .hb-tab:hover {
+    color: var(--hb-ink);
+  }
+
+  .hb-tab[aria-selected="true"] {
+    color: var(--hb-ink);
+    border-bottom-color: var(--hb-accent);
+  }
+
+  /* ---------- Inputs ---------- */
+  .hb-input {
+    width: 100%;
+    background: var(--hb-surface);
+    border: 1px solid var(--hb-line-strong);
+    border-radius: 3px;
+    color: var(--hb-ink);
+    padding: 0.52rem 0.7rem;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .hb-input::placeholder {
+    color: var(--hb-muted);
+    opacity: 0.9;
+  }
+
+  .hb-input:focus {
+    outline: 2px solid var(--hb-brand);
+    outline-offset: -1px;
+    border-color: var(--hb-brand);
+  }
+
+  .hb-input[aria-invalid="true"] {
+    border-color: var(--hb-accent);
+  }
+
+  select.hb-input option {
+    background: var(--hb-surface);
+    color: var(--hb-ink);
+  }
+
+  /* ---------- Notices ---------- */
+  .hb-notice {
+    border-left: 3px solid var(--hb-brand);
+    background: var(--hb-brand-soft);
+    color: var(--hb-ink);
+    padding: 0.7rem 0.85rem;
+    border-radius: 0 3px 3px 0;
+  }
+
+  .hb-notice-accent {
+    border-left-color: var(--hb-accent);
+    background: var(--hb-accent-soft);
+  }
+
+  .hb-notice-gold {
+    border-left-color: var(--hb-gold);
+    background: var(--hb-gold-soft);
+  }
+
+  .hb-notice-ok {
+    border-left-color: var(--hb-ok);
+    background: var(--hb-ok-soft);
+  }
+
+  /* ---------- Hairline rule with label ---------- */
+  .hb-rule-label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--hb-muted);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .hb-rule-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--hb-line);
+  }
+
+  /* ---------- Small colour utilities bound to the tokens ---------- */
+  .hb-surface {
+    background-color: var(--hb-surface);
+  }
+
+  .hb-surface-2 {
+    background-color: var(--hb-surface-2);
+  }
+
+  .hb-text-ink {
+    color: var(--hb-ink);
+  }
+
+  .hb-border-line {
+    border-color: var(--hb-line);
+  }
+
+  .hb-border-strong {
+    border-color: var(--hb-line-strong);
+  }
+
+  .hb-bg-brand {
+    background-color: var(--hb-brand);
+  }
+
+  .hb-bg-accent {
+    background-color: var(--hb-accent);
+  }
+
+  /* Masthead link-style navigation (text with a short rule, no pills) */
+  .hb-navlink {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 100%;
+    padding: 0 0.55rem;
+    background: transparent;
+    border: 0;
+    color: var(--hb-ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+
+  .hb-navlink:hover {
+    color: var(--hb-ink);
+  }
+
+  .hb-navlink::after {
+    content: "";
+    position: absolute;
+    left: 0.55rem;
+    right: 0.55rem;
+    bottom: 0;
+    height: 2px;
+    background: var(--hb-brand);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.18s ease;
+  }
+
+  .hb-navlink:hover::after,
+  .hb-navlink.is-active::after {
+    transform: scaleX(1);
+  }
+
+  .hb-navlink.is-active {
+    color: var(--hb-ink);
+  }
+
+  /* Square icon button used on the masthead / rail / dock */
+  .hb-iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--hb-ink-soft);
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .hb-iconbtn:hover {
+    background: var(--hb-surface-2);
+    color: var(--hb-ink);
+  }
+
+  .hb-iconbtn.is-active {
+    background: var(--hb-brand);
+    border-color: var(--hb-brand);
+    color: var(--hb-on-brand);
+  }
+
+  .hb-kbd {
+    display: inline-block;
+    border: 1px solid var(--hb-line-strong);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    padding: 0 0.32rem;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    color: var(--hb-muted);
+    line-height: 1.5;
+  }
+}
+
+/* Custom scrollbars for panels */
 .hb-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -51,12 +584,12 @@
 }
 
 .hb-scroll::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.32);
-  border-radius: 9999px;
+  background: var(--hb-line-strong);
+  border-radius: 0;
 }
 
 .hb-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55);
+  background: var(--hb-muted);
 }
 
 /* Allow patients to select/copy instructions and phone numbers: the app shell
@@ -65,4 +598,20 @@
 .hb-selectable * {
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* Slow reveal for the masthead so the 3D scene feels calm, not "animated UI". */
+@keyframes hb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hb-rise {
+  animation: hb-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
