@@ -367,41 +367,48 @@ export function RealMapView({
 
     if (!activeRoute) return;
 
-    // External street polyline with white casing for contrast on satellite imagery
+    // External street polyline in authentic Google Maps blue with dark cobalt casing
     if (activeRoute.externalLatLngs.length >= 2) {
       L.polyline(activeRoute.externalLatLngs, {
-        color: '#ffffff',
+        color: '#1756b8',
         weight: 8,
         opacity: 0.92,
+        lineCap: 'round',
+        lineJoin: 'round',
       }).addTo(group);
       L.polyline(activeRoute.externalLatLngs, {
-        color: '#0284c7',
-        weight: 4.5,
+        color: '#4285f4',
+        weight: 5,
         opacity: 1,
+        lineCap: 'round',
+        lineJoin: 'round',
       }).addTo(group);
     }
 
-    // Gate turn-in + internal road polyline in crimson-red
+    // Gate turn-in + internal hospital road polyline in crisp Google Maps navigation blue
     if (activeRoute.internalLatLngs.length >= 2) {
       L.polyline(activeRoute.internalLatLngs, {
         color: '#ffffff',
-        weight: 7,
+        weight: 7.5,
         opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round',
       }).addTo(group);
       L.polyline(activeRoute.internalLatLngs, {
-        color: '#dc2626',
-        weight: 4.2,
-        dashArray: '8 6',
+        color: '#1a73e8',
+        weight: 4.5,
         opacity: 1,
+        lineCap: 'round',
+        lineJoin: 'round',
       }).addTo(group);
     }
 
-    // Origin green marker
+    // Origin white-bordered Google blue dot
     L.circleMarker([activeRoute.originLatLng.lat, activeRoute.originLatLng.lng], {
-      radius: 8,
+      radius: 7,
       color: '#ffffff',
       weight: 3,
-      fillColor: '#059669',
+      fillColor: '#1a73e8',
       fillOpacity: 1,
     })
       .bindTooltip(`Xuất phát: <strong>${activeRoute.originName}</strong>`, {
@@ -409,7 +416,7 @@ export function RealMapView({
       })
       .addTo(group);
 
-    // Destination red marker inside campus
+    // Destination Google red marker inside campus
     const lastInternal =
       activeRoute.internalLatLngs[activeRoute.internalLatLngs.length - 1];
     if (lastInternal) {
@@ -417,7 +424,7 @@ export function RealMapView({
         radius: 8,
         color: '#ffffff',
         weight: 3,
-        fillColor: '#dc2626',
+        fillColor: '#ea4335',
         fillOpacity: 1,
       })
         .bindTooltip(`Đích đến: <strong>${activeRoute.destinationBlockName}</strong>`, {

@@ -429,11 +429,11 @@ export function EntranceRoutePanel({
             {/* Color legend */}
             <div className="flex items-center gap-4 pt-1.5 border-t border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2 w-4 rounded-sm bg-sky-500" />
+                <span className="inline-block h-2 w-4 rounded-full bg-[#4285f4] ring-1 ring-[#1756b8]" />
                 Đường phố ngoài
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-2 w-4 rounded-sm bg-rose-500" />
+                <span className="inline-block h-2 w-4 rounded-full bg-[#1a73e8] ring-1 ring-blue-900" />
                 Lối vào cổng & nội viện
               </span>
             </div>

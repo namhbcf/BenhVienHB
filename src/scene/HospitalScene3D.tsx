@@ -27,7 +27,6 @@ import {
   createEmergencySignTexture,
   createFacadeHeaderSignTexture,
   createGateArchTexture,
-  createGateTurnArrowsTexture,
   createHospitalBumpTexture,
   createHospitalEmissiveWindowTexture,
   createHospitalFacadeTexture,
@@ -265,20 +264,54 @@ function createPathRibbonGeometry(
       accumDist += Math.hypot(curr.x - prev.x, curr.z - prev.z);
     }
 
-    let dx = next.x - prev.x;
-    let dz = next.z - prev.z;
-    const len = Math.hypot(dx, dz) || 1;
-    dx /= len;
-    dz /= len;
+    // Compute clean mitered perpendicular so rounded corners never pinch
+    let px = 0;
+    let pz = 0;
+    if (i === 0 || i === points.length - 1) {
+      let dx = next.x - prev.x;
+      let dz = next.z - prev.z;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+      px = -dz;
+      pz = dx;
+    } else {
+      let d1x = curr.x - prev.x;
+      let d1z = curr.z - prev.z;
+      const l1 = Math.hypot(d1x, d1z) || 1;
+      d1x /= l1;
+      d1z /= l1;
 
-    // Perpendicular right vector in XZ plane
-    const px = -dz;
-    const pz = dx;
+      let d2x = next.x - curr.x;
+      let d2z = next.z - curr.z;
+      const l2 = Math.hypot(d2x, d2z) || 1;
+      d2x /= l2;
+      d2z /= l2;
+
+      const n1x = -d1z;
+      const n1z = d1x;
+      const n2x = -d2z;
+      const n2z = d2x;
+
+      let mx = n1x + n2x;
+      let mz = n1z + n2z;
+      const mLen = Math.hypot(mx, mz);
+      if (mLen < 0.001) {
+        px = n1x;
+        pz = n1z;
+      } else {
+        mx /= mLen;
+        mz /= mLen;
+        const dot = Math.max(0.65, mx * n1x + mz * n1z);
+        px = mx / dot;
+        pz = mz / dot;
+      }
+    }
 
     positions.push(curr.x - px * halfW, y, curr.z - pz * halfW);
     positions.push(curr.x + px * halfW, y, curr.z + pz * halfW);
 
-    const u = accumDist / 8.5;
+    const u = accumDist / 13.5;
     uvs.push(u, 0);
     uvs.push(u, 1);
 
@@ -298,17 +331,71 @@ function createPathRibbonGeometry(
 }
 
 /**
- * Smoothly subdivide a polyline with Catmull-Rom interpolation for graceful road curves.
+ * Google Maps-style polyline corner filleting (quadratic Bézier rounding):
+ * Keeps straight roads razor-straight and turns corners cleanly without Catmull-Rom snake overshoot.
  */
 function sampleSmoothPath(
   rawPoints: { x: number; z: number }[],
-  samplesPerSegment = 6,
+  cornerSubdivisions = 8,
+  maxCornerRadius = 6.2,
 ): { x: number; z: number }[] {
-  if (rawPoints.length < 3) return rawPoints;
-  const vecs = rawPoints.map((p) => new THREE.Vector3(p.x, 0, p.z));
-  const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal', 0.35);
-  const count = Math.min(220, Math.max(24, (rawPoints.length - 1) * samplesPerSegment));
-  return curve.getPoints(count).map((v) => ({ x: v.x, z: v.z }));
+  if (rawPoints.length < 2) return rawPoints;
+
+  // 1. Deduplicate near-identical consecutive points
+  const cleaned: { x: number; z: number }[] = [rawPoints[0]];
+  for (let i = 1; i < rawPoints.length; i++) {
+    const prev = cleaned[cleaned.length - 1];
+    const p = rawPoints[i];
+    if (Math.hypot(p.x - prev.x, p.z - prev.z) >= 0.75) {
+      cleaned.push(p);
+    }
+  }
+  if (cleaned.length < 3) return cleaned;
+
+  // 2. Round every interior corner cleanly with a bounded quadratic Bézier fillet
+  const out: { x: number; z: number }[] = [cleaned[0]];
+  for (let i = 1; i < cleaned.length - 1; i++) {
+    const a = cleaned[i - 1];
+    const b = cleaned[i];
+    const c = cleaned[i + 1];
+
+    const v1x = a.x - b.x;
+    const v1z = a.z - b.z;
+    const len1 = Math.hypot(v1x, v1z);
+
+    const v2x = c.x - b.x;
+    const v2z = c.z - b.z;
+    const len2 = Math.hypot(v2x, v2z);
+
+    if (len1 < 0.8 || len2 < 0.8) {
+      out.push(b);
+      continue;
+    }
+
+    // Check colinearity: if straight (< 6 deg turn), no extra fillet needed
+    const dot = (v1x * v2x + v1z * v2z) / (len1 * len2);
+    if (dot < -0.994) {
+      out.push(b);
+      continue;
+    }
+
+    const radius = Math.min(maxCornerRadius, len1 * 0.42, len2 * 0.42);
+    const p1 = { x: b.x + (v1x / len1) * radius, z: b.z + (v1z / len1) * radius };
+    const p2 = { x: b.x + (v2x / len2) * radius, z: b.z + (v2z / len2) * radius };
+
+    out.push(p1);
+    for (let s = 1; s < cornerSubdivisions; s++) {
+      const t = s / cornerSubdivisions;
+      const inv = 1 - t;
+      out.push({
+        x: inv * inv * p1.x + 2 * inv * t * b.x + t * t * p2.x,
+        z: inv * inv * p1.z + 2 * inv * t * b.z + t * t * p2.z,
+      });
+    }
+    out.push(p2);
+  }
+  out.push(cleaned[cleaned.length - 1]);
+  return out;
 }
 
 export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3DProps>(
@@ -364,10 +451,11 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       focusBlock: (blockId: string) => {
         const b = HOSPITAL_BLOCKS.find((item) => item.id === blockId);
         if (b && controllerRef.current) {
-          const h = b.floors * 3.8;
+          const fH = b.floors >= 2 ? 4.35 : b.roofType === 'shed' ? 3.2 : 3.9;
+          const h = b.floors * fH;
           controllerRef.current.flyTo(
-            [b.x - 28, Math.max(26, h + 24), b.z + 46],
-            [b.x, h * 0.45, b.z],
+            [b.x - 32, Math.max(30, h + 28), b.z + 52],
+            [b.x, h * 0.48, b.z],
           );
         }
       },
@@ -742,24 +830,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       addRoadLabel('CỔNG SỐ 1', -5, 118.5, 19, 3.8, 0, '#ffffff', '#dc2626');
       addRoadLabel('CỔNG SỐ 2', 77, 118.5, 17, 3.6, 0, '#ffffff', '#0369a1');
 
-      // Red curved turn-in arrows painted on Đường Cù Chính Lan right at Cổng 1 & Cổng 2!
-      const turnArrowTex = trackTex(createGateTurnArrowsTexture(maxAniso));
-      const turnArrowMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          map: turnArrowTex,
-          transparent: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -3,
-        }),
-      );
-      for (const gx of [-5, 77]) {
-        const arrowPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(24, 12)), turnArrowMat);
-        arrowPlane.rotation.x = -Math.PI / 2;
-        arrowPlane.position.set(gx, 0.16, 125.5);
-        scene.add(arrowPlane);
-      }
-
       // === CẦU HỮU NGHỊ (aligned to real OSM bridge axis at x ≈ -146) ===
       const bridgeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(19, 0.8, 185)), asphaltMat);
       bridgeDeck.position.set(-146, 1.4, 245);
@@ -1021,13 +1091,67 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.68, metalness: 0.14 }),
       );
       const plinthMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 }),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 }),
       );
       const canopyMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xe05d44, roughness: 0.52 }),
+        new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.42, metalness: 0.25 }),
+      );
+      const canopyAccentMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xe05d44, roughness: 0.48 }),
       );
       const redCrossMat = trackMat(
         new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }),
+      );
+      // Shared architectural glass, mullion, balcony & open-roof 3D interior materials
+      const glassAtriumMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x1d6fa5,
+          roughness: 0.14,
+          metalness: 0.22,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.06,
+          emissive: new THREE.Color(0x0284c7),
+          emissiveIntensity: 0.1,
+        }),
+      );
+      const balconyGlassMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x0284c7,
+          transparent: true,
+          opacity: 0.58,
+          roughness: 0.12,
+          metalness: 0.12,
+          clearcoat: 0.85,
+        }),
+      );
+      const mullionMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.32, metalness: 0.48 }),
+      );
+      const lobbyGlassMat = trackMat(
+        new THREE.MeshPhysicalMaterial({
+          color: 0x0f172a,
+          roughness: 0.12,
+          metalness: 0.2,
+          clearcoat: 0.9,
+        }),
+      );
+      const nurseDeskMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.12 }),
+      );
+      const bedFrameMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }),
+      );
+      const bedBlanketMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.72 }),
+      );
+      const orTableMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.45, metalness: 0.2 }),
+      );
+      const woodDeskMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 }),
+      );
+      const copingDarkMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.2 }),
       );
 
       const interactableMeshes: THREE.Object3D[] = [];
@@ -1061,24 +1185,25 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         group.position.set(block.x, 0.25, block.z);
         group.userData.blockId = block.id;
 
-        const floorH = block.floors >= 4 ? 3.55 : block.floors === 1 && block.roofType === 'shed' ? 3.2 : 3.7;
+        const floorH =
+          block.floors >= 2 ? 4.35 : block.roofType === 'shed' ? 3.2 : 3.9;
         const bodyH = block.floors * floorH;
 
         // 0. Soft Ambient Occlusion Contact Shadow grounding apron
         const aoPlane = new THREE.Mesh(
-          trackGeo(new THREE.PlaneGeometry(block.w + 5.2, block.d + 5.2)),
+          trackGeo(new THREE.PlaneGeometry(block.w + 6.0, block.d + 6.0)),
           contactShadowMat,
         );
         aoPlane.rotation.x = -Math.PI / 2;
         aoPlane.position.y = 0.03;
         group.add(aoPlane);
 
-        // 1. Granite plinth base
+        // 1. Stepped architectural granite plinth base
         const plinth = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(block.w + 0.5, 0.5, block.d + 0.5)),
+          trackGeo(new THREE.BoxGeometry(block.w + 0.8, 0.55, block.d + 0.8)),
           plinthMat,
         );
-        plinth.position.y = 0.25;
+        plinth.position.y = 0.275;
         plinth.receiveShadow = true;
         group.add(plinth);
 
@@ -1151,6 +1276,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
               block.d,
               block.category,
               maxAniso,
+              block.floorDetails[0]?.departments ?? [],
             ),
           );
           const openFloorMat = trackMat(
@@ -1204,20 +1330,31 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           group.add(bodyMesh);
           interactableMeshes.push(bodyMesh);
 
-          // 3. Architectural protruding concrete floor slab ledges (real 3D depth & shadow lines!)
-          for (let f = 0; f < block.floors; f++) {
+          // 2b. Dedicated unobstructed open-roof architectural floorplan plane sitting cleanly inside cutaway rim!
+          const openPlanMesh = new THREE.Mesh(
+            trackGeo(new THREE.PlaneGeometry(Math.max(2, block.w - 0.96), Math.max(2, block.d - 0.96))),
+            openFloorMat,
+          );
+          openPlanMesh.rotation.x = -Math.PI / 2;
+          openPlanMesh.position.y = 0.5 + bodyH + 0.04;
+          openPlanMesh.receiveShadow = true;
+          openPlanMesh.userData.blockId = block.id;
+          group.add(openPlanMesh);
+
+          // 3. Intermediate protruding concrete floor slab ledges (stop below top floor so open-roof stays 100% open!)
+          for (let f = 0; f < block.floors - 1; f++) {
             const fy = 0.5 + f * floorH;
             const slab = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(block.w + 0.45, 0.24, block.d + 0.45)),
+              trackGeo(new THREE.BoxGeometry(block.w + 0.6, 0.26, block.d + 0.6)),
               wallWhiteMat,
             );
-            slab.position.y = fy + floorH - 0.1;
+            slab.position.y = fy + floorH - 0.12;
             group.add(slab);
           }
 
           // 4. Vertical structural corner & bay pilasters (frames facades cleanly)
-          const pilasterGeo = trackGeo(new THREE.BoxGeometry(0.55, bodyH + 0.1, 0.55));
-          const pCountX = Math.max(2, Math.round(block.w / 12) + 1);
+          const pilasterGeo = trackGeo(new THREE.BoxGeometry(0.68, bodyH + 0.12, 0.68));
+          const pCountX = Math.max(2, Math.round(block.w / 10.5) + 1);
           for (let i = 0; i < pCountX; i++) {
             const px = -block.w / 2 + (i / (pCountX - 1)) * block.w;
             for (const sz of [-1, 1]) {
@@ -1227,47 +1364,157 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             }
           }
 
-          // 5. Entrance canopy porch on front (+Z) face for clinical/admin buildings
-          if (block.category === 'clinical' || block.category === 'admin') {
-            const canopyW = Math.min(10, block.w * 0.34);
-            const canopy = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(canopyW, 0.35, 3.0)),
-              canopyMat,
+          // Compute vertical standing plaque dimensions up front so balconies stay cleanly clear of plaques
+          const plaqueH = Math.min(bodyH * 0.84, block.floors >= 4 ? 8.6 : block.floors >= 2 ? 5.8 : 3.2);
+          const plaqueW = plaqueH * 0.68;
+          const plaqueY = 0.5 + bodyH - plaqueH / 2 - 0.35;
+
+          // 4b. Projecting Reflective Glass Curtain-Wall Atrium Bay on major towers (3+ floors)
+          const hasAtrium = block.floors >= 3 && block.w >= 20 && (block.category === 'clinical' || block.category === 'admin');
+          const atriumW = hasAtrium ? Math.min(11.5, block.w * 0.24) : 0;
+          if (hasAtrium) {
+            const atriumH = bodyH - 0.4;
+            const atriumBay = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(atriumW, atriumH, 1.35)),
+              glassAtriumMat,
             );
-            canopy.position.set(0, 3.3, block.d / 2 + 1.45);
+            atriumBay.position.set(0, 0.5 + atriumH / 2, block.d / 2 + 0.52);
+            group.add(atriumBay);
+
+            // Crisp aluminum vertical mullions & horizontal floor transoms across glass atrium
+            const mullionCols = 4;
+            const vMullGeo = trackGeo(new THREE.BoxGeometry(0.18, atriumH + 0.12, 0.24));
+            for (let m = 0; m <= mullionCols; m++) {
+              const mx = -atriumW / 2 + (m / mullionCols) * atriumW;
+              const vMull = new THREE.Mesh(vMullGeo, mullionMat);
+              vMull.position.set(mx, 0.5 + atriumH / 2, block.d / 2 + 1.16);
+              group.add(vMull);
+            }
+            const hTransGeo = trackGeo(new THREE.BoxGeometry(atriumW + 0.24, 0.24, 0.34));
+            for (let f = 1; f <= block.floors; f++) {
+              const hTrans = new THREE.Mesh(hTransGeo, mullionMat);
+              hTrans.position.set(0, 0.5 + f * floorH - 0.22, block.d / 2 + 1.15);
+              group.add(hTrans);
+            }
+          }
+
+          // 4c. 3D Upper-Floor Balcony Ledges & Translucent Sky-Glass Railings on major inpatient towers
+          //     (Left wing cleanly starts to the right of the vertical corner plaque so signage is never sliced!)
+          const isInpatientTower =
+            block.id === 'B5' ||
+            block.id === 'B6' ||
+            block.id === 'B7' ||
+            block.id === 'B8' ||
+            block.id === 'B9';
+          if (isInpatientTower) {
+            const leftStart = -block.w / 2 + plaqueW + 1.4;
+            const leftEnd = -atriumW / 2 - 0.9;
+            const leftWingW = Math.max(4.5, leftEnd - leftStart);
+            const leftCenterX = (leftStart + leftEnd) / 2;
+
+            const rightStart = atriumW / 2 + 0.9;
+            const rightEnd = block.w / 2 - 1.2;
+            const rightWingW = Math.max(4.5, rightEnd - rightStart);
+            const rightCenterX = (rightStart + rightEnd) / 2;
+
+            const wingSpecs = [
+              { w: leftWingW, x: leftCenterX },
+              { w: rightWingW, x: rightCenterX },
+            ];
+
+            for (const wing of wingSpecs) {
+              const balDeckGeo = trackGeo(new THREE.BoxGeometry(wing.w, 0.2, 1.35));
+              const balGlassGeo = trackGeo(new THREE.BoxGeometry(wing.w - 0.2, 1.08, 0.12));
+              const balRailGeo = trackGeo(new THREE.BoxGeometry(wing.w, 0.08, 0.16));
+
+              for (let f = 1; f < block.floors; f++) {
+                const by = 0.5 + f * floorH;
+                const deck = new THREE.Mesh(balDeckGeo, wallWhiteMat);
+                deck.position.set(wing.x, by, block.d / 2 + 0.62);
+                group.add(deck);
+                const glass = new THREE.Mesh(balGlassGeo, balconyGlassMat);
+                glass.position.set(wing.x, by + 0.62, block.d / 2 + 1.24);
+                group.add(glass);
+                const rail = new THREE.Mesh(balRailGeo, mullionMat);
+                rail.position.set(wing.x, by + 1.18, block.d / 2 + 1.24);
+                group.add(rail);
+              }
+            }
+          }
+
+          // 5. Grand Entrance Portico with twin/quad columns, granite steps & automatic glass lobby door
+          if (block.category === 'clinical' || block.category === 'admin') {
+            const canopyW = Math.min(13.5, Math.max(7.2, block.w * 0.32));
+            const canopyD = block.id === 'B3' || block.id === 'B4' || block.id === 'A1' ? 4.2 : 3.2;
+            const canopyY = 3.85;
+
+            const canopy = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(canopyW, 0.42, canopyD)),
+              block.id === 'B4' ? canopyAccentMat : canopyMat,
+            );
+            canopy.position.set(0, canopyY, block.d / 2 + canopyD / 2 + 0.15);
             group.add(canopy);
-            for (const cx of [-canopyW / 2 + 0.5, canopyW / 2 - 0.5]) {
-              const post = new THREE.Mesh(
-                trackGeo(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 8)),
-                wallWhiteMat,
-              );
-              post.position.set(cx, 1.9, block.d / 2 + 2.65);
+
+            // Crisp terracotta/coral accent fascia strip along canopy rim
+            const fascia = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(canopyW + 0.12, 0.14, 0.16)),
+              canopyAccentMat,
+            );
+            fascia.position.set(0, canopyY + 0.24, block.d / 2 + canopyD + 0.14);
+            group.add(fascia);
+
+            // Granite entrance steps under portico
+            const steps = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(canopyW * 0.82, 0.36, canopyD * 0.65)),
+              plinthMat,
+            );
+            steps.position.set(0, 0.18, block.d / 2 + canopyD * 0.34);
+            group.add(steps);
+
+            // Dark-tinted automatic sliding glass lobby doors
+            const doorW = Math.min(5.6, canopyW * 0.56);
+            const lobbyDoor = new THREE.Mesh(
+              trackGeo(new THREE.BoxGeometry(doorW, 3.1, 0.22)),
+              lobbyGlassMat,
+            );
+            lobbyDoor.position.set(0, 2.0, block.d / 2 + 0.24);
+            group.add(lobbyDoor);
+
+            // Twin or quad cylindrical architectural portico columns
+            const colXs =
+              canopyW >= 11
+                ? [-canopyW / 2 + 0.55, -canopyW * 0.2, canopyW * 0.2, canopyW / 2 - 0.55]
+                : [-canopyW / 2 + 0.55, canopyW / 2 - 0.55];
+            const colGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.22, canopyY - 0.3, 10));
+            for (const cx of colXs) {
+              const post = new THREE.Mesh(colGeo, wallWhiteMat);
+              post.position.set(cx, (canopyY - 0.3) / 2 + 0.2, block.d / 2 + canopyD - 0.25);
               group.add(post);
             }
           }
 
           // Hero medical cross + main hospital banner on Nhà B3, and illuminated Emergency lightbox on Nhà B4!
           if (block.id === 'B3') {
-            const crossV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.7, 2.2, 0.22)), redCrossMat);
-            crossV.position.set(0, 4.9, block.d / 2 + 0.32);
+            const crossV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.85, 2.6, 0.26)), redCrossMat);
+            crossV.position.set(0, 5.55, block.d / 2 + 1.32);
             group.add(crossV);
-            const crossH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.2, 0.7, 0.22)), redCrossMat);
-            crossH.position.set(0, 4.9, block.d / 2 + 0.32);
+            const crossH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.85, 0.26)), redCrossMat);
+            crossH.position.set(0, 5.55, block.d / 2 + 1.32);
             group.add(crossH);
 
             const heroTex = trackTex(createHospitalHeroBannerTexture(maxAniso));
             const heroMat = trackMat(new THREE.MeshBasicMaterial({ map: heroTex }));
-            const heroBoard = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(28, 3.6)), heroMat);
-            heroBoard.position.set(0, 0.5 + bodyH + 2.0, block.d / 2 + 0.55);
+            const heroBoard = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(30, 3.9)), heroMat);
+            heroBoard.position.set(0, 0.5 + bodyH + 2.35, block.d / 2 + 0.75);
             group.add(heroBoard);
           }
 
           if (block.id === 'B4') {
             const emBox = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(8.8, 2.2, 0.35)),
+              trackGeo(new THREE.BoxGeometry(9.6, 2.35, 0.38)),
               emergencySignMat,
             );
-            emBox.position.set(0, 4.65, block.d / 2 + 2.95);
+            emBox.position.set(0, 5.25, block.d / 2 + 4.15);
             group.add(emBox);
           }
 
@@ -1288,12 +1535,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }),
           );
 
-          // Standing vertical plaque height scaled naturally to building storeys
-          const plaqueH = Math.min(bodyH * 0.84, block.floors >= 4 ? 8.6 : block.floors >= 2 ? 5.8 : 3.2);
-          const plaqueW = plaqueH * 0.68;
-          const plaqueY = 0.5 + bodyH - plaqueH / 2 - 0.3;
-
-          // Mount vertical standing-edge plaques on BOTH left (-X) and right (+X) vertical standing walls!
+          // Mount vertical standing-edge plaques proudly OUTSIDE floor slabs on BOTH left (-X) and right (+X) walls!
           const sidePlaqueGeo = trackGeo(new THREE.BoxGeometry(0.28, plaqueH, plaqueW));
           const leftPlaque = new THREE.Mesh(sidePlaqueGeo, [
             signBackMat,
@@ -1303,7 +1545,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             signBackMat,
             signBackMat,
           ]);
-          leftPlaque.position.set(-block.w / 2 - 0.16, plaqueY, block.d * 0.22);
+          leftPlaque.position.set(-block.w / 2 - 0.45, plaqueY, block.d * 0.22);
           group.add(leftPlaque);
 
           const rightPlaque = new THREE.Mesh(sidePlaqueGeo, [
@@ -1314,11 +1556,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             signBackMat,
             signBackMat,
           ]);
-          rightPlaque.position.set(block.w / 2 + 0.16, plaqueY, block.d * 0.22);
+          rightPlaque.position.set(block.w / 2 + 0.45, plaqueY, block.d * 0.22);
           group.add(rightPlaque);
 
-          // ALSO mount a vertical standing corner plaque on the front (+Z) vertical corner pier
-          // AND a crisp horizontal facade parapet signboard on the front (+Z) & rear (-Z) walls!
+          // ALSO mount a vertical standing corner plaque proud of floor slabs on the front (+Z) corner pier
           if (block.w >= 14) {
             const frontCornerGeo = trackGeo(new THREE.BoxGeometry(plaqueW, plaqueH, 0.28));
             const frontCorner = new THREE.Mesh(frontCornerGeo, [
@@ -1329,12 +1570,14 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
               vertSignMat, // +Z outward face
               signBackMat,
             ]);
-            frontCorner.position.set(-block.w / 2 + plaqueW / 2 + 0.5, plaqueY, block.d / 2 + 0.18);
+            frontCorner.position.set(-block.w / 2 + plaqueW / 2 + 0.5, plaqueY, block.d / 2 + 0.45);
             group.add(frontCorner);
           }
 
-          // Horizontal facade parapet sign centered on upper front (+Z) wall
-          const hdrW = Math.min(block.w * 0.58, block.w >= 34 ? 16.0 : 10.5);
+          // Horizontal facade parapet sign centered cleanly on upper front (+Z) wall / atrium
+          const hdrW = hasAtrium
+            ? Math.min(block.w * 0.44, block.w >= 34 ? 16.0 : 9.6)
+            : Math.min(block.w * 0.56, block.w >= 34 ? 16.0 : 10.5);
           const hdrH = hdrW * 0.25;
           const hdrTex = trackTex(
             createFacadeHeaderSignTexture(block.code, block.shortTitle, block.category, maxAniso),
@@ -1344,9 +1587,9 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           );
           const frontHdr = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(hdrW, hdrH)), hdrMat);
           frontHdr.position.set(
-            block.w >= 16 ? plaqueW * 0.35 : 0,
+            hasAtrium ? 0 : block.w >= 16 ? plaqueW * 0.35 : 0,
             0.5 + bodyH - hdrH / 2 - 0.15,
-            block.d / 2 + 0.28,
+            block.d / 2 + (hasAtrium ? 1.44 : 0.45),
           );
           group.add(frontHdr);
 
@@ -1356,14 +1599,14 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           rearHdr.position.set(0, 0.5 + bodyH - hdrH / 2 - 0.15, -block.d / 2 - 0.28);
           group.add(rearHdr);
 
-          // 7. PERMANENT OPEN-ROOF ARCHITECTURAL CUTAWAY RIM & 3D INTERIOR PARTITIONS
+          // 7. PERMANENT OPEN-ROOF ARCHITECTURAL CUTAWAY RIM & 3D INTERIOR ROOMS/FURNITURE
           //    (All roofs removed permanently — exposes crisp top-floor hospital architecture!)
-          const rimY = 0.5 + bodyH + 0.34;
-          const rimH = 0.68;
-          const rimT = 0.44;
-          const rimFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.2, rimH, rimT)), parapetMat);
+          const rimH = 0.88;
+          const rimY = 0.5 + bodyH + rimH / 2;
+          const rimT = 0.48;
+          const rimFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.24, rimH, rimT)), parapetMat);
           rimFront.position.set(0, rimY, block.d / 2 - rimT / 2);
-          const rimBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.2, rimH, rimT)), parapetMat);
+          const rimBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.24, rimH, rimT)), parapetMat);
           rimBack.position.set(0, rimY, -block.d / 2 + rimT / 2);
           const rimLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rimT, rimH, block.d)), parapetMat);
           rimLeft.position.set(-block.w / 2 + rimT / 2, rimY, 0);
@@ -1371,7 +1614,15 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           rimRight.position.set(block.w / 2 - rimT / 2, rimY, 0);
           group.add(rimFront, rimBack, rimLeft, rimRight);
 
-          // Real 3D extruded interior cutaway partition walls & elevator core inside major blocks!
+          // Crisp dark coping trim cap on cutaway top edge
+          const capY = 0.5 + bodyH + rimH + 0.05;
+          const capFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.32, 0.1, rimT + 0.08)), copingDarkMat);
+          capFront.position.set(0, capY, block.d / 2 - rimT / 2);
+          const capBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(block.w + 0.32, 0.1, rimT + 0.08)), copingDarkMat);
+          capBack.position.set(0, capY, -block.d / 2 + rimT / 2);
+          group.add(capFront, capBack);
+
+          // Real 3D extruded interior cutaway partition walls, elevator core, nurse counter & beds/desks!
           if (block.id === 'TN') {
             // Iconic twin 200 m³ water storage tanks on open deck
             const tankMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.4 }));
@@ -1381,39 +1632,90 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
               group.add(tank);
             }
           } else if (block.w >= 14 && block.d >= 10) {
-            const wallH = 1.05;
+            const wallH = 1.28;
             const wy = 0.5 + bodyH + wallH / 2;
             const horiz = block.w >= block.d;
             if (horiz) {
               const corrHalf = block.d * 0.14;
               const innerLen = block.w - 1.6;
               // Corridor spine walls
-              const cWall1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(innerLen, wallH, 0.22)), interiorWallMat);
+              const cWall1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(innerLen, wallH, 0.24)), interiorWallMat);
               cWall1.position.set(0, wy, -corrHalf);
-              const cWall2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(innerLen, wallH, 0.22)), interiorWallMat);
+              const cWall2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(innerLen, wallH, 0.24)), interiorWallMat);
               cWall2.position.set(0, wy, corrHalf);
               group.add(cWall1, cWall2);
 
-              // Cross-room dividers
+              // Cross-room dividers + 3D interior room furniture (beds / surgical tables / executive desks)
               const bays = Math.max(2, Math.min(6, Math.round(block.w / 8.5)));
-              const wingD = Math.max(1.2, block.d / 2 - corrHalf - 0.6);
-              for (let b = 1; b < bays; b++) {
-                const bx = -block.w / 2 + (b / bays) * block.w;
-                const d1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, wallH * 0.9, wingD)), interiorWallMat);
-                d1.position.set(bx, wy - 0.05, -corrHalf - wingD / 2);
-                const d2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, wallH * 0.9, wingD)), interiorWallMat);
-                d2.position.set(bx, wy - 0.05, corrHalf + wingD / 2);
-                group.add(d1, d2);
+              const wingD = Math.max(1.2, block.d / 2 - corrHalf - 0.65);
+              const bayW = block.w / bays;
+              const coreBayIdx = Math.floor(bays / 2);
+
+              const bedFrameGeo = trackGeo(new THREE.BoxGeometry(1.15, 0.55, 2.2));
+              const bedBlanketGeo = trackGeo(new THREE.BoxGeometry(1.08, 0.16, 1.4));
+              const deskGeo = trackGeo(new THREE.BoxGeometry(2.8, 0.78, 1.5));
+
+              for (let b = 0; b < bays; b++) {
+                if (b > 0) {
+                  const bx = -block.w / 2 + (b / bays) * block.w;
+                  const d1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, wallH * 0.92, wingD)), interiorWallMat);
+                  d1.position.set(bx, wy - 0.04, -corrHalf - wingD / 2);
+                  const d2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, wallH * 0.92, wingD)), interiorWallMat);
+                  d2.position.set(bx, wy - 0.04, corrHalf + wingD / 2);
+                  group.add(d1, d2);
+                }
+
+                // Populate 3D furniture inside rooms (skip central core bay where elevator & nurse station sit)
+                if (block.w >= 22 && (block.floors < 2 || b !== coreBayIdx)) {
+                  const roomCenterX = -block.w / 2 + (b + 0.5) * bayW;
+                  const topZ = -corrHalf - wingD * 0.52;
+                  const botZ = corrHalf + wingD * 0.52;
+
+                  if (block.id === 'B3') {
+                    // 3D Surgical operating tables in B3 OR suites
+                    for (const rz of [topZ, botZ]) {
+                      const orTable = new THREE.Mesh(bedFrameGeo, orTableMat);
+                      orTable.position.set(roomCenterX, 0.5 + bodyH + 0.32, rz);
+                      group.add(orTable);
+                    }
+                  } else if (block.id === 'A1') {
+                    // 3D Executive / conference desks in A1
+                    for (const rz of [topZ, botZ]) {
+                      const desk = new THREE.Mesh(deskGeo, woodDeskMat);
+                      desk.position.set(roomCenterX, 0.5 + bodyH + 0.4, rz);
+                      group.add(desk);
+                    }
+                  } else if (block.category === 'clinical') {
+                    // 3D Patient beds in clinical inpatient wards
+                    for (const rz of [topZ, botZ]) {
+                      for (const dx of [-bayW * 0.22, bayW * 0.22]) {
+                        const frame = new THREE.Mesh(bedFrameGeo, bedFrameMat);
+                        frame.position.set(roomCenterX + dx, 0.5 + bodyH + 0.28, rz);
+                        group.add(frame);
+                        const blanket = new THREE.Mesh(bedBlanketGeo, bedBlanketMat);
+                        blanket.position.set(roomCenterX + dx, 0.5 + bodyH + 0.58, rz + 0.2);
+                        group.add(blanket);
+                      }
+                    }
+                  }
+                }
               }
             }
             if (block.floors >= 2) {
-              // Subtle central elevator/stair core rising slightly inside cutaway
+              // Raised central elevator/stair core + blue 3D Nurse Station counter
               const core = new THREE.Mesh(
-                trackGeo(new THREE.BoxGeometry(Math.min(4.2, block.w * 0.15), 1.45, Math.min(3.6, block.d * 0.26))),
+                trackGeo(new THREE.BoxGeometry(Math.min(4.8, block.w * 0.16), 1.85, Math.min(3.8, block.d * 0.27))),
                 interiorCoreMat,
               );
-              core.position.set(0, 0.5 + bodyH + 0.72, -block.d * 0.24);
+              core.position.set(0, 0.5 + bodyH + 0.92, -block.d * 0.25);
               group.add(core);
+
+              const nurseCounter = new THREE.Mesh(
+                trackGeo(new THREE.BoxGeometry(Math.min(4.4, block.w * 0.14), 1.05, 1.3)),
+                nurseDeskMat,
+              );
+              nurseCounter.position.set(0, 0.5 + bodyH + 0.52, block.d * 0.24);
+              group.add(nurseCounter);
             }
           }
         }
@@ -1866,18 +2168,29 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       scene.add(greeneryGroup);
 
       // ================================================================
-      // 7. ANIMATED GLOWING 3D SHADER ROUTE TUBE + CHEVRON RIBBON + GUIDE AMBULANCE
+      // 7. SLEEK GOOGLE MAPS-STYLE 3D NAVIGATION RIBBON + TEARDROP PIN + GUIDE VEHICLE
       // ================================================================
       const routeGroup = new THREE.Group();
       scene.add(routeGroup);
 
-      const extChevronTex = trackTex(createRouteChevronTexture('#0284c7', '#ffffff', maxAniso));
-      const intChevronTex = trackTex(createRouteChevronTexture('#dc2626', '#fef08a', maxAniso));
+      // Authentic Google Maps Navigation Blue (#4285F4 with #1756b8 casing) + brighter cyan-blue inside campus
+      const extChevronTex = trackTex(createRouteChevronTexture('#4285f4', '#ffffff', maxAniso, '#1756b8'));
+      const intChevronTex = trackTex(createRouteChevronTexture('#1a73e8', '#e0f2fe', maxAniso, '#1e40af'));
+      const routeShadowMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: 0x0f172a,
+          transparent: true,
+          opacity: 0.2,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+        }),
+      );
       const extRibbonMat = trackMat(
         new THREE.MeshBasicMaterial({
           map: extChevronTex,
           transparent: true,
-          opacity: 0.82,
+          opacity: 0.96,
           depthWrite: false,
           polygonOffset: true,
           polygonOffsetFactor: -4,
@@ -1887,80 +2200,43 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         new THREE.MeshBasicMaterial({
           map: intChevronTex,
           transparent: true,
-          opacity: 0.85,
+          opacity: 0.98,
           depthWrite: false,
           polygonOffset: true,
-          polygonOffsetFactor: -4,
+          polygonOffsetFactor: -5,
         }),
       );
 
-      // Custom GLSL Animated Glowing Shader Tube for Apple Maps / Digital Twin navigation beam!
-      const glowTubeMat = trackMat(
-        new THREE.ShaderMaterial({
-          uniforms: {
-            uTime: { value: 0 },
-            uColorStart: { value: new THREE.Color(0x0ea5e9) },
-            uColorEnd: { value: new THREE.Color(0xf43f5e) },
-            uPulseColor: { value: new THREE.Color(0xffffff) },
-            uSplitT: { value: 0.55 },
-          },
-          vertexShader: `
-            varying vec2 vUv;
-            void main() {
-              vUv = uv;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }
-          `,
-          fragmentShader: `
-            uniform float uTime;
-            uniform vec3 uColorStart;
-            uniform vec3 uColorEnd;
-            uniform vec3 uPulseColor;
-            uniform float uSplitT;
-            varying vec2 vUv;
-
-            void main() {
-              float segMix = smoothstep(uSplitT - 0.04, uSplitT + 0.04, vUv.x);
-              vec3 baseCol = mix(uColorStart, uColorEnd, segMix);
-
-              // Flowing luminous energy chevrons along the tube length (vUv.x)
-              float flow = fract(vUv.x * 18.0 - uTime * 1.45);
-              float pulse = smoothstep(0.18, 0.55, flow) * (1.0 - smoothstep(0.55, 0.92, flow));
-
-              // Soft Fresnel-like rim highlight across tube circumference (vUv.y)
-              float core = 0.72 + 0.28 * sin(vUv.y * 6.28318);
-              vec3 finalCol = mix(baseCol, uPulseColor, pulse * 0.72) * core;
-              float alpha = 0.78 + pulse * 0.2;
-              gl_FragColor = vec4(finalCol, alpha);
-            }
-          `,
+      // Clean Google Maps waypoint & teardrop destination materials
+      const capBlueMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x1a73e8 }));
+      const capBorderMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const destHaloMat = trackMat(
+        new THREE.MeshBasicMaterial({
+          color: 0x4285f4,
           transparent: true,
+          opacity: 0.24,
           depthWrite: false,
+          side: THREE.DoubleSide,
         }),
       );
-
-      const beaconRingMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          color: 0xe11d48,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.84,
+      const destPinRedMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xea4335,
+          roughness: 0.32,
+          metalness: 0.08,
+          emissive: 0x991b1b,
+          emissiveIntensity: 0.16,
         }),
       );
-      const gateRingMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          color: 0x0284c7,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.84,
-        }),
+      const destPinInnerMat = trackMat(
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 }),
       );
 
       const guideVehicle = createAmbulanceMesh();
       guideVehicle.visible = false;
       scene.add(guideVehicle);
 
-      let activeCurve: THREE.CatmullRomCurve3 | null = null;
+      let activeCurve: THREE.CurvePath<THREE.Vector3> | null = null;
       let vehicleProgress = 0;
       let routeDynamicMeshes: THREE.Mesh[] = [];
       let destHaloRing: THREE.Mesh | null = null;
@@ -1981,77 +2257,118 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         const extRaw = route.local3DPath.slice(0, splitIdx + 1);
         const intRaw = route.local3DPath.slice(splitIdx);
 
-        if (extRaw.length >= 2) {
-          const extSmooth = sampleSmoothPath(extRaw, 6);
-          const { geometry } = createPathRibbonGeometry(extSmooth, 4.0, 0.34);
+        // Smooth Google Maps rounded-corner polyline (ZERO Catmull-Rom snake overshoot!)
+        const extSmooth = sampleSmoothPath(extRaw, 10, 7.0);
+        const intSmooth = sampleSmoothPath(intRaw, 10, 5.2);
+        const fullSmooth = sampleSmoothPath(route.local3DPath, 10, 5.8);
+
+        // Soft ambient drop shadow strip directly underneath route
+        if (fullSmooth.length >= 2) {
+          const { geometry: shadowGeo } = createPathRibbonGeometry(fullSmooth, 3.3, 0.2);
+          const shadowMesh = new THREE.Mesh(shadowGeo, routeShadowMat);
+          shadowMesh.renderOrder = 5;
+          routeGroup.add(shadowMesh);
+          routeDynamicMeshes.push(shadowMesh);
+        }
+
+        // External road Google Maps Blue ribbon (flat, crisp, sleek)
+        if (extSmooth.length >= 2) {
+          const { geometry } = createPathRibbonGeometry(extSmooth, 2.45, 0.25);
           const extMesh = new THREE.Mesh(geometry, extRibbonMat);
           extMesh.renderOrder = 6;
           routeGroup.add(extMesh);
           routeDynamicMeshes.push(extMesh);
         }
 
-        if (intRaw.length >= 2) {
-          const intSmooth = sampleSmoothPath(intRaw, 6);
-          const { geometry } = createPathRibbonGeometry(intSmooth, 3.4, 0.36);
+        // Internal campus Google Maps Blue ribbon (slightly slimmer for courtyard paths)
+        if (intSmooth.length >= 2) {
+          const { geometry } = createPathRibbonGeometry(intSmooth, 2.15, 0.27);
           const intMesh = new THREE.Mesh(geometry, intRibbonMat);
           intMesh.renderOrder = 7;
           routeGroup.add(intMesh);
           routeDynamicMeshes.push(intMesh);
         }
 
-        // Elevated glowing 3D Shader Tube curving smoothly over the route
-        const tubePts = sampleSmoothPath(route.local3DPath, 5).map(
-          (p) => new THREE.Vector3(p.x, 1.35, p.z),
-        );
-        if (tubePts.length >= 2) {
-          const tubeCurve = new THREE.CatmullRomCurve3(tubePts, false, 'centripetal', 0.25);
-          const tubeGeo = new THREE.TubeGeometry(tubeCurve, Math.min(180, tubePts.length * 2), 0.52, 8, false);
-          glowTubeMat.uniforms.uSplitT.value = splitIdx / Math.max(1, route.local3DPath.length - 1);
-          const tubeMesh = new THREE.Mesh(tubeGeo, glowTubeMat);
-          tubeMesh.renderOrder = 8;
-          routeGroup.add(tubeMesh);
-          routeDynamicMeshes.push(tubeMesh);
-        }
-
-        // Gate entry ring marker
+        // Clean circular rounded endcaps at start & gate junction so joints look seamlessly vector-drawn
+        const startPt = fullSmooth[0];
         const gatePt = route.local3DPath[splitIdx];
-        const gateRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.8, 32), gateRingMat);
-        gateRing.rotation.x = -Math.PI / 2;
-        gateRing.position.set(gatePt.x, 0.38, gatePt.z);
-        routeGroup.add(gateRing);
-        routeDynamicMeshes.push(gateRing);
-
-        // Destination drop-off pulsing beacon ring + vertical glowing pin
         const destPt = route.local3DPath[route.local3DPath.length - 1];
-        const destRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 4.6, 32), beaconRingMat);
-        destRing.rotation.x = -Math.PI / 2;
-        destRing.position.set(destPt.x, 0.42, destPt.z);
-        routeGroup.add(destRing);
-        routeDynamicMeshes.push(destRing);
-        destHaloRing = destRing;
 
-        const pinPole = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 12.5, 10), beaconRingMat);
-        pinPole.position.set(destPt.x, 6.6, destPt.z);
-        routeGroup.add(pinPole);
-        routeDynamicMeshes.push(pinPole);
+        const addWaypointDot = (x: number, z: number, outerR: number, innerR: number, yPos: number) => {
+          const outerDisc = new THREE.Mesh(new THREE.CircleGeometry(outerR, 28), capBorderMat);
+          outerDisc.rotation.x = -Math.PI / 2;
+          outerDisc.position.set(x, yPos, z);
+          outerDisc.renderOrder = 8;
+          routeGroup.add(outerDisc);
+          routeDynamicMeshes.push(outerDisc);
 
-        const pinHead = new THREE.Mesh(new THREE.SphereGeometry(1.45, 16, 12), beaconRingMat);
-        pinHead.position.set(destPt.x, 13.2, destPt.z);
+          const innerDisc = new THREE.Mesh(new THREE.CircleGeometry(innerR, 28), capBlueMat);
+          innerDisc.rotation.x = -Math.PI / 2;
+          innerDisc.position.set(x, yPos + 0.02, z);
+          innerDisc.renderOrder = 9;
+          routeGroup.add(innerDisc);
+          routeDynamicMeshes.push(innerDisc);
+        };
+
+        addWaypointDot(startPt.x, startPt.z, 1.55, 1.0, 0.29);
+        addWaypointDot(gatePt.x, gatePt.z, 1.65, 1.08, 0.3);
+
+        // Soft pulsing Google Maps blue ground halo + sculpted Google Red teardrop destination pin
+        const destHalo = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32), destHaloMat);
+        destHalo.rotation.x = -Math.PI / 2;
+        destHalo.position.set(destPt.x, 0.28, destPt.z);
+        destHalo.renderOrder = 8;
+        routeGroup.add(destHalo);
+        routeDynamicMeshes.push(destHalo);
+        destHaloRing = destHalo;
+
+        // Ground dot directly beneath pin tip
+        addWaypointDot(destPt.x, destPt.z, 1.4, 0.85, 0.3);
+
+        // Sleek sculpted Google Maps Teardrop Pin (inverted cone tip + glossy head + crisp white center dot)
+        const pinTip = new THREE.Mesh(new THREE.ConeGeometry(1.72, 3.3, 24), destPinRedMat);
+        pinTip.rotation.x = Math.PI;
+        pinTip.position.set(destPt.x, 2.75, destPt.z);
+        pinTip.castShadow = true;
+        routeGroup.add(pinTip);
+        routeDynamicMeshes.push(pinTip);
+
+        const pinHead = new THREE.Mesh(new THREE.SphereGeometry(1.9, 24, 18), destPinRedMat);
+        pinHead.position.set(destPt.x, 4.95, destPt.z);
+        pinHead.castShadow = true;
         routeGroup.add(pinHead);
         routeDynamicMeshes.push(pinHead);
 
-        // Build smooth vehicle curve along entire map-projected path
-        const fullSmooth = sampleSmoothPath(route.local3DPath, 4).map(
-          (p) => new THREE.Vector3(p.x, 0.22, p.z),
-        );
+        const pinDot = new THREE.Mesh(new THREE.SphereGeometry(0.76, 16, 12), destPinInnerMat);
+        pinDot.position.set(destPt.x, 5.02, destPt.z);
+        pinDot.scale.set(1.0, 1.0, 1.15);
+        routeGroup.add(pinDot);
+        routeDynamicMeshes.push(pinDot);
+
+        // Build exact piecewise-linear CurvePath along the smooth rounded polyline for the guide vehicle
         if (fullSmooth.length >= 2) {
-          activeCurve = new THREE.CatmullRomCurve3(fullSmooth, false, 'centripetal', 0.25);
-          vehicleProgress = 0.08;
-          const startPos = activeCurve.getPointAt(vehicleProgress);
-          const nextPos = activeCurve.getPointAt(Math.min(1, vehicleProgress + 0.01));
-          guideVehicle.position.copy(startPos);
-          guideVehicle.lookAt(nextPos.x, startPos.y, nextPos.z);
-          guideVehicle.visible = true;
+          const curvePath = new THREE.CurvePath<THREE.Vector3>();
+          for (let i = 0; i < fullSmooth.length - 1; i++) {
+            const pA = fullSmooth[i];
+            const pB = fullSmooth[i + 1];
+            if (Math.hypot(pB.x - pA.x, pB.z - pA.z) > 0.05) {
+              curvePath.add(
+                new THREE.LineCurve3(
+                  new THREE.Vector3(pA.x, 0.28, pA.z),
+                  new THREE.Vector3(pB.x, 0.28, pB.z),
+                ),
+              );
+            }
+          }
+          if (curvePath.curves.length > 0) {
+            activeCurve = curvePath;
+            vehicleProgress = 0.08;
+            const startPos = activeCurve.getPointAt(vehicleProgress);
+            const nextPos = activeCurve.getPointAt(Math.min(1, vehicleProgress + 0.01));
+            guideVehicle.position.copy(startPos);
+            guideVehicle.lookAt(nextPos.x, startPos.y, nextPos.z);
+            guideVehicle.visible = true;
+          }
         }
       };
 
@@ -2231,14 +2548,13 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           }
         }
 
-        // Scroll glowing 3D shader tube + chevron ribbons + guide ambulance
+        // Calm, silky Google Maps micro-chevron flow + soft destination halo pulse + guide vehicle
         if (activeCurve && (isAnimatingDrive || !isSoftwareGl)) {
-          glowTubeMat.uniforms.uTime.value = shaderElapsed;
-          extChevronTex.offset.x -= dt * 1.15;
-          intChevronTex.offset.x -= dt * 1.15;
+          extChevronTex.offset.x -= dt * 0.48;
+          intChevronTex.offset.x -= dt * 0.48;
 
           if (destHaloRing) {
-            const s = 1 + 0.16 * Math.sin(shaderElapsed * 3.8);
+            const s = 1 + 0.14 * Math.sin(shaderElapsed * 2.8);
             destHaloRing.scale.set(s, s, 1);
           }
 

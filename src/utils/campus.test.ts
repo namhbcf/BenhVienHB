@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   APPROACH_ORIGINS,
+  DEPARTMENT_BLOCK_MAP,
   HOSPITAL_BLOCKS,
+  HOSPITAL_LEADERSHIP_2026,
   HOSPITAL_PROFILE_2026,
   SKYBRIDGES,
   getBlockById,
@@ -144,11 +146,23 @@ test('real 12/2026 OSM surrounding context and 45 official departments are compl
   assert.ok(REAL_SURROUNDING_ROADS.length >= 50);
   assert.ok(REAL_OSM_POIS.length >= 5);
 
-  const totalDepts =
-    HOSPITAL_PROFILE_2026.departmentsBreakdown.functional.length +
-    HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical.length +
-    HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical.length;
-  assert.equal(totalDepts, 45);
+  const allDepts = [
+    ...HOSPITAL_PROFILE_2026.departmentsBreakdown.functional,
+    ...HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical,
+    ...HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical,
+  ];
+  assert.equal(allDepts.length, 45);
+
+  // Official Ban Giám đốc & 100% 45-department mapping to real 3D blocks
+  assert.equal(HOSPITAL_LEADERSHIP_2026.length, 3);
+  for (const leader of HOSPITAL_LEADERSHIP_2026) {
+    assert.ok(getBlockById(leader.blockId), `Leader ${leader.id} references unknown block`);
+  }
+  for (const dept of allDepts) {
+    const loc = DEPARTMENT_BLOCK_MAP[dept];
+    assert.ok(loc, `Missing DEPARTMENT_BLOCK_MAP entry for "${dept}"`);
+    assert.ok(getBlockById(loc.blockId), `Department "${dept}" maps to unknown block ${loc.blockId}`);
+  }
 });
 
 test('department search finds clinical blocks across Vietnamese floor specialties', () => {

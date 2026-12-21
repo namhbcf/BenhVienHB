@@ -1,7 +1,8 @@
-import { CalendarCheck2, Clock, Layers, Navigation, Phone, Volume2, X } from 'lucide-react';
+import { CalendarCheck2, Clock, Layers, Navigation, Phone, Users, Volume2, X } from 'lucide-react';
 import {
   CATEGORY_LABELS,
   HOSPITAL_GATES,
+  HOSPITAL_LEADERSHIP_2026,
   HOSPITAL_PROFILE_2026,
   type HospitalBlock,
 } from '../data/hospitalData';
@@ -25,20 +26,21 @@ export function BuildingInspector({
 
   const preferredGate = HOSPITAL_GATES[block.preferredGate];
   const isEmergency24h = block.id === 'B4' || block.id === 'B3' || block.id === 'B6';
+  const totalUnitCount = block.floorDetails.reduce((acc, f) => acc + f.departments.length, 0);
 
   return (
     <section
       aria-label={`Thông tin ${block.name}`}
-      className="fixed bottom-20 left-3.5 md:left-[72px] z-[850] flex max-h-[calc(100vh-176px)] w-[352px] max-w-[calc(100vw-28px)] flex-col overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/92 dark:bg-slate-900/92 backdrop-blur-xl shadow-2xl"
+      className="fixed bottom-20 left-3.5 md:left-[72px] z-[850] flex max-h-[calc(100vh-176px)] w-[356px] max-w-[calc(100vw-28px)] flex-col overflow-hidden rounded-2xl border border-white/60 dark:border-slate-700/80 bg-white/94 dark:bg-slate-900/94 backdrop-blur-xl shadow-2xl"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 px-4 py-3.5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <span>{CATEGORY_LABELS[block.category]}</span>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <span className="truncate">{CATEGORY_LABELS[block.category]}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
-              {block.floors} tầng · Mở mái 3D
+            <span className="font-mono font-semibold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap">
+              {block.floors} tầng · {totalUnitCount} đơn vị
             </span>
           </div>
           <h3 className="mt-1 text-base font-bold text-slate-900 dark:text-white leading-tight">
@@ -68,11 +70,32 @@ export function BuildingInspector({
       <div className="hb-scroll flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{block.summary}</p>
 
+        {/* Official Leadership highlight on A1 */}
+        {block.id === 'A1' && (
+          <div className="rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/75 dark:bg-sky-950/35 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-800 dark:text-sky-300">
+              <Users className="h-3.5 w-3.5" />
+              Ban Giám đốc Bệnh viện (Tầng 3)
+            </div>
+            {HOSPITAL_LEADERSHIP_2026.map((leader) => (
+              <div key={leader.id} className="text-[11px] leading-snug text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-slate-900 dark:text-white">{leader.titleAndName}</span>
+                <span className="text-slate-500 dark:text-slate-400"> · {leader.role}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Floor-by-floor directory */}
         <div>
-          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
-            <Layers className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
-            Phân bổ khoa phòng theo tầng
+          <div className="mb-1.5 flex items-center justify-between gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <span className="flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
+              Phân bổ khoa, phòng ban theo tầng
+            </span>
+            <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+              {block.floors} tầng
+            </span>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/60">
             {block.floorDetails.map((f) => (

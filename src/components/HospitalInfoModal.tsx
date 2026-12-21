@@ -12,10 +12,15 @@ import {
   Phone,
   RefreshCw,
   ShieldCheck,
+  Users,
   Wind,
   X,
 } from 'lucide-react';
-import { HOSPITAL_PROFILE_2026 } from '../data/hospitalData';
+import {
+  DEPARTMENT_BLOCK_MAP,
+  HOSPITAL_LEADERSHIP_2026,
+  HOSPITAL_PROFILE_2026,
+} from '../data/hospitalData';
 import {
   CENTRAL_HOSPITAL_PARTNERS,
   DIGITAL_HEALTH_SYSTEMS,
@@ -121,7 +126,7 @@ export function HospitalInfoModal({
             { id: 'overview', label: 'Tổng quan 12/2026' },
             { id: 'partners', label: 'Đối tác & Y tế số' },
             { id: 'history', label: 'Lịch sử & Quy trình' },
-            { id: 'departments', label: '45 Khoa & Phòng' },
+            { id: 'departments', label: 'Ban ngành & 45 Khoa' },
             { id: 'sources', label: 'API Miễn phí' },
           ].map((t) => (
             <button
@@ -504,61 +509,158 @@ export function HospitalInfoModal({
           )}
 
           {tab === 'departments' && (
-            <div className="space-y-4">
+            <div className="space-y-5">
+              {/* Ban Giám đốc Bệnh viện */}
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                    <Users className="h-3.5 w-3.5 text-sky-700 dark:text-sky-400" />
+                    Ban Giám đốc Bệnh viện Đa khoa Hòa Bình ({HOSPITAL_LEADERSHIP_2026.length} lãnh đạo)
+                  </h3>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Bấm khoa/phòng để bay tới tòa nhà 3D
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {HOSPITAL_LEADERSHIP_2026.map((leader) => (
+                    <button
+                      key={leader.id}
+                      type="button"
+                      onClick={() => {
+                        if (onFocusBlock) {
+                          onFocusBlock(leader.blockId);
+                          onClose();
+                        }
+                      }}
+                      className="flex flex-col justify-between rounded-xl border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/35 p-3 text-left transition-colors hover:border-sky-400 dark:hover:border-sky-600"
+                    >
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-400">
+                          {leader.role}
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-slate-900 dark:text-white">
+                          {leader.titleAndName}
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                          {leader.specialtyNote}
+                        </p>
+                      </div>
+                      <div className="mt-2 pt-1.5 border-t border-sky-200/60 dark:border-sky-900/60 font-mono text-[11px] font-bold text-red-600 dark:text-rose-400">
+                        {leader.floorLabel} →
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 27 Khoa Lâm sàng */}
               <div>
                 <h3 className="text-xs font-bold text-red-700 dark:text-rose-400 mb-2">
                   Khối Lâm sàng ({HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical.length} khoa)
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical.map((d, i) => (
-                    <div
-                      key={d}
-                      className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200"
-                    >
-                      <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                        {i + 1}.
-                      </span>
-                      {d}
-                    </div>
-                  ))}
+                  {HOSPITAL_PROFILE_2026.departmentsBreakdown.clinical.map((d, i) => {
+                    const loc = DEPARTMENT_BLOCK_MAP[d];
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          if (loc && onFocusBlock) {
+                            onFocusBlock(loc.blockId);
+                            onClose();
+                          }
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-left text-xs text-slate-800 dark:text-slate-200 transition-colors hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/70 dark:hover:bg-slate-800"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                            {i + 1}.
+                          </span>
+                          {d}
+                        </span>
+                        {loc && (
+                          <span className="shrink-0 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-red-600 dark:text-rose-400 tabular-nums">
+                            {loc.blockId} · {loc.floorLabel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* 8 Khoa Cận lâm sàng */}
               <div>
                 <h3 className="text-xs font-bold text-sky-700 dark:text-sky-400 mb-2">
                   Khối Cận lâm sàng ({HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical.length} khoa)
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical.map((d, i) => (
-                    <div
-                      key={d}
-                      className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200"
-                    >
-                      <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                        {i + 1}.
-                      </span>
-                      {d}
-                    </div>
-                  ))}
+                  {HOSPITAL_PROFILE_2026.departmentsBreakdown.paraclinical.map((d, i) => {
+                    const loc = DEPARTMENT_BLOCK_MAP[d];
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          if (loc && onFocusBlock) {
+                            onFocusBlock(loc.blockId);
+                            onClose();
+                          }
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-left text-xs text-slate-800 dark:text-slate-200 transition-colors hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/70 dark:hover:bg-slate-800"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                            {i + 1}.
+                          </span>
+                          {d}
+                        </span>
+                        {loc && (
+                          <span className="shrink-0 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-400 tabular-nums">
+                            {loc.blockId} · {loc.floorLabel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* 10 Phòng chức năng */}
               <div>
                 <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                   Khối Phòng chức năng ({HOSPITAL_PROFILE_2026.departmentsBreakdown.functional.length} phòng)
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {HOSPITAL_PROFILE_2026.departmentsBreakdown.functional.map((d, i) => (
-                    <div
-                      key={d}
-                      className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200"
-                    >
-                      <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
-                        {i + 1}.
-                      </span>
-                      {d}
-                    </div>
-                  ))}
+                  {HOSPITAL_PROFILE_2026.departmentsBreakdown.functional.map((d, i) => {
+                    const loc = DEPARTMENT_BLOCK_MAP[d];
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          if (loc && onFocusBlock) {
+                            onFocusBlock(loc.blockId);
+                            onClose();
+                          }
+                        }}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-left text-xs text-slate-800 dark:text-slate-200 transition-colors hover:border-sky-400 dark:hover:border-sky-500 hover:bg-sky-50/70 dark:hover:bg-slate-800"
+                      >
+                        <span className="min-w-0 truncate">
+                          <span className="mr-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
+                            {i + 1}.
+                          </span>
+                          {d}
+                        </span>
+                        {loc && (
+                          <span className="shrink-0 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-300 tabular-nums">
+                            {loc.blockId} · {loc.floorLabel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>

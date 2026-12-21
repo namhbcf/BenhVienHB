@@ -293,39 +293,61 @@ export function createGateTurnArrowsTexture(anisotropy: number): THREE.CanvasTex
 }
 
 /**
- * Animated repeating directional chevron ribbon texture for the map-projected 3D entrance route.
+ * Sleek Google Maps-style navigation ribbon texture:
+ * crisp dark-blue outer casing, smooth Google navigation blue core, and delicate subtle directional micro-chevrons.
  */
 export function createRouteChevronTexture(
   primaryColor: string,
   chevronColor: string,
   anisotropy: number,
+  casingColor = '#1756b8',
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = primaryColor;
+  // Smooth Google Maps blue vertical gradient across the strip width
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, primaryColor);
+  grad.addColorStop(0.5, primaryColor);
+  grad.addColorStop(1, primaryColor);
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 128);
 
-  // Crisp white edge trim lines
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillRect(0, 0, 256, 10);
-  ctx.fillRect(0, 118, 256, 10);
+  // Subtle center sheen for smooth Google Maps vector polish
+  const sheen = ctx.createLinearGradient(0, 18, 0, 110);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(1, 'rgba(15,23,42,0.10)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 18, 256, 92);
 
-  // Forward-pointing chevron arrows
+  // Crisp Google Maps darker casing edges
+  ctx.fillStyle = casingColor;
+  ctx.fillRect(0, 0, 256, 16);
+  ctx.fillRect(0, 112, 256, 16);
+
+  // Hairline inner highlight inside casing for ultra-sharp road contrast
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fillRect(0, 16, 256, 3);
+  ctx.fillRect(0, 109, 256, 3);
+
+  // Refined, subtle forward-pointing micro-chevrons (Google Maps style, never chunky)
   ctx.strokeStyle = chevronColor;
-  ctx.lineWidth = 18;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 7;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
   for (const offset of [64, 192]) {
     ctx.beginPath();
-    ctx.moveTo(offset - 26, 30);
-    ctx.lineTo(offset + 22, 64);
-    ctx.lineTo(offset - 26, 98);
+    ctx.moveTo(offset - 12, 44);
+    ctx.lineTo(offset + 10, 64);
+    ctx.lineTo(offset - 12, 84);
     ctx.stroke();
   }
+  ctx.globalAlpha = 1;
 
   return configureColorTexture(canvas, anisotropy, true);
 }
@@ -873,8 +895,8 @@ export function createEmergencySignTexture(anisotropy: number): THREE.CanvasText
 
 /**
  * High-resolution architectural open-roof floorplan cutaway texture for exposed hospital top floors.
- * Renders crisp terrazzo corridors, clinical ward/exam rooms, hospital beds, elevator/stair cores,
- * and subtle architectural block designation.
+ * Renders crisp terrazzo corridors, clinical ward/exam/OR rooms, hospital beds, elevator/stair cores,
+ * nurse stations, and official top-floor department names directly on the exposed floor slab.
  */
 export function createOpenRoofInteriorTexture(
   code: string,
@@ -883,33 +905,37 @@ export function createOpenRoofInteriorTexture(
   depthMeters: number,
   category: string,
   anisotropy: number,
+  topFloorDepartments: string[] = [],
 ): THREE.CanvasTexture {
   const aspect = Math.max(0.5, Math.min(3.5, widthMeters / Math.max(4, depthMeters)));
-  const W = aspect >= 1 ? 512 : Math.round(512 * aspect);
-  const H = aspect >= 1 ? Math.round(512 / aspect) : 512;
+  const baseRes = widthMeters >= 24 || depthMeters >= 20 ? 768 : 512;
+  const W = aspect >= 1 ? baseRes : Math.round(baseRes * aspect);
+  const H = aspect >= 1 ? Math.round(baseRes / aspect) : baseRes;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(192, W);
-  canvas.height = Math.max(192, H);
+  canvas.width = Math.max(224, W);
+  canvas.height = Math.max(224, H);
   const ctx = canvas.getContext('2d')!;
   const cw = canvas.width;
   const ch = canvas.height;
 
-  // Clean porcelain floor slab base
+  // Clean architectural porcelain floor slab base
   const floorBase =
-    category === 'clinical'
-      ? '#eef4f8'
-      : category === 'admin'
-        ? '#f4f2ec'
-        : category === 'service'
-          ? '#f1f5f9'
-          : '#e9eef2';
+    code === 'B3'
+      ? '#e6f6f4' // Sterile OR mint-tinted floor
+      : category === 'clinical'
+        ? '#edf4fa'
+        : category === 'admin'
+          ? '#f5f2eb'
+          : category === 'service'
+            ? '#f1f5f9'
+            : '#e8eef3';
   ctx.fillStyle = floorBase;
   ctx.fillRect(0, 0, cw, ch);
 
   // Subtle architectural tile grid
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.strokeStyle = 'rgba(100, 116, 139, 0.2)';
   ctx.lineWidth = 1;
-  const step = 16;
+  const step = Math.max(14, Math.round(baseRes / 36));
   for (let x = step; x < cw; x += step) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -923,19 +949,19 @@ export function createOpenRoofInteriorTexture(
     ctx.stroke();
   }
 
-  const pad = Math.max(10, Math.round(Math.min(cw, ch) * 0.06));
+  const pad = Math.max(12, Math.round(Math.min(cw, ch) * 0.055));
   const innerW = cw - pad * 2;
   const innerH = ch - pad * 2;
 
-  // Outer architectural structural wall line
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = Math.max(4, Math.round(Math.min(cw, ch) * 0.025));
+  // Outer architectural structural wall outline
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(5, Math.round(Math.min(cw, ch) * 0.024));
   ctx.strokeRect(pad, pad, innerW, innerH);
 
   // Central corridor running along the longer axis
   const horizontal = cw >= ch;
-  const roomsAlong = Math.max(2, Math.min(8, Math.round((horizontal ? widthMeters : depthMeters) / 6.2)));
-  const corrRatio = 0.24;
+  const roomsAlong = Math.max(2, Math.min(8, Math.round((horizontal ? widthMeters : depthMeters) / 6.4)));
+  const corrRatio = 0.25;
 
   if (horizontal) {
     const corrH = innerH * corrRatio;
@@ -943,13 +969,19 @@ export function createOpenRoofInteriorTexture(
     const roomH = (innerH - corrH) / 2;
     const roomW = innerW / roomsAlong;
 
-    // Warm terrazzo corridor strip
-    ctx.fillStyle = '#dde7f0';
+    // Warm terrazzo central corridor with subtle guide stripe
+    ctx.fillStyle = code === 'A1' ? '#e7e2d8' : '#d8e6f2';
     ctx.fillRect(pad + 2, corrY, innerW - 4, corrH);
+    ctx.strokeStyle = 'rgba(14, 116, 144, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pad + 12, corrY + corrH / 2);
+    ctx.lineTo(pad + innerW - 12, corrY + corrH / 2);
+    ctx.stroke();
 
-    // Corridor partition walls with doorway openings
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 3;
+    // Corridor partition walls
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(pad, corrY);
     ctx.lineTo(pad + innerW, corrY);
@@ -957,7 +989,7 @@ export function createOpenRoofInteriorTexture(
     ctx.lineTo(pad + innerW, corrY + corrH);
     ctx.stroke();
 
-    // Room divider walls & interior furniture (beds / desks / cores)
+    // Room divider walls & interior furniture (OR suites / Auditorium / MRI / Wards / Desks)
     for (let i = 0; i < roomsAlong; i++) {
       const rx = pad + i * roomW;
       if (i > 0) {
@@ -971,61 +1003,111 @@ export function createOpenRoofInteriorTexture(
         ctx.stroke();
       }
 
-      // Elevator & stair core in center bay for multi-story blocks
       const isCore = floors >= 2 && i === Math.floor(roomsAlong / 2);
       if (isCore) {
-        // Stairwell + elevator hatch on top bay
+        // Stairwell + dual elevator core in upper central bay
         ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(rx + 4, pad + 4, roomW - 8, roomH - 8);
-        ctx.strokeStyle = '#64748b';
-        ctx.lineWidth = 1.5;
-        for (let s = 0; s < 5; s++) {
-          const sx = rx + 6 + (s / 5) * (roomW * 0.45);
+        ctx.fillRect(rx + 5, pad + 5, roomW - 10, roomH - 10);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.6;
+        for (let s = 0; s < 6; s++) {
+          const sx = rx + 8 + (s / 6) * (roomW * 0.44);
           ctx.beginPath();
-          ctx.moveTo(sx, pad + 6);
-          ctx.lineTo(sx, pad + roomH - 6);
+          ctx.moveTo(sx, pad + 7);
+          ctx.lineTo(sx, pad + roomH - 7);
           ctx.stroke();
         }
-        // Elevator X-box
         const ex = rx + roomW * 0.54;
         const ew = roomW * 0.38;
-        ctx.strokeRect(ex, pad + 6, ew, roomH - 12);
+        ctx.strokeRect(ex, pad + 7, ew, roomH - 14);
         ctx.beginPath();
-        ctx.moveTo(ex, pad + 6);
-        ctx.lineTo(ex + ew, pad + roomH - 6);
-        ctx.moveTo(ex + ew, pad + 6);
-        ctx.lineTo(ex, pad + roomH - 6);
+        ctx.moveTo(ex, pad + 7);
+        ctx.lineTo(ex + ew, pad + roomH - 7);
+        ctx.moveTo(ex + ew, pad + 7);
+        ctx.lineTo(ex, pad + roomH - 7);
         ctx.stroke();
 
-        // Nurse station counter on opposite bottom bay
+        // Nurse station / reception counter on opposite lower bay
         ctx.fillStyle = '#0284c7';
-        ctx.fillRect(rx + 8, corrY + corrH + 6, roomW - 16, Math.max(6, roomH * 0.24));
+        ctx.fillRect(rx + 8, corrY + corrH + 8, roomW - 16, Math.max(8, roomH * 0.28));
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = `700 ${Math.max(9, Math.round(roomW * 0.11))}px "Be Vietnam Pro", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (roomW > 52) {
+          ctx.fillText('TRỰC KHOA', rx + roomW / 2, corrY + corrH + 8 + Math.max(8, roomH * 0.28) / 2);
+        }
+      } else if (code === 'B3') {
+        // Sterile operating rooms (OR tables + overhead lamp circles)
+        const drawOR = (cx: number, cy: number) => {
+          ctx.fillStyle = '#ccfbf1';
+          ctx.fillRect(cx - roomW * 0.36, cy - roomH * 0.36, roomW * 0.72, roomH * 0.72);
+          ctx.fillStyle = '#0f766e';
+          ctx.fillRect(cx - roomW * 0.14, cy - roomH * 0.24, roomW * 0.28, roomH * 0.48);
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.min(roomW, roomH) * 0.16, 0, Math.PI * 2);
+          ctx.stroke();
+        };
+        if (roomW > 32 && roomH > 24) {
+          drawOR(rx + roomW / 2, pad + roomH / 2);
+          drawOR(rx + roomW / 2, corrY + corrH + roomH / 2);
+        }
+      } else if (code === 'A1') {
+        // Executive boardroom & auditorium seating
+        ctx.fillStyle = '#b45309';
+        if (roomW > 28 && roomH > 22) {
+          ctx.fillRect(rx + roomW * 0.18, pad + roomH * 0.26, roomW * 0.64, roomH * 0.44);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(rx + roomW * 0.22, corrY + corrH + roomH * 0.26, roomW * 0.56, roomH * 0.44);
+        }
+      } else if (code === 'B16') {
+        // MRI Magnet ring room
+        const cx = rx + roomW / 2;
+        const cy = pad + roomH / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(roomW, roomH) * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       } else if (category === 'clinical') {
-        // Clinical patient beds / surgical beds in top & bottom rooms
+        // Inpatient ward beds with crisp pillows & colored medical blankets
         const drawBed = (bx: number, by: number, bw: number, bh: number, accent: string) => {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(bx, by, bw, bh);
           ctx.fillStyle = accent;
-          ctx.fillRect(bx + 1, by + bh * 0.34, bw - 2, bh * 0.62);
-          ctx.strokeStyle = '#94a3b8';
-          ctx.lineWidth = 1;
+          ctx.fillRect(bx + 1.5, by + bh * 0.32, bw - 3, bh * 0.64);
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.2;
           ctx.strokeRect(bx, by, bw, bh);
         };
-        const bedAccent = code === 'B3' || code === 'B4' ? '#10b981' : '#38bdf8';
-        const bw = Math.min(18, Math.max(8, roomW * 0.28));
-        const bh = Math.min(26, Math.max(12, roomH * 0.56));
-        if (roomW > 26 && roomH > 18) {
-          drawBed(rx + roomW * 0.16, pad + 6, bw, bh, bedAccent);
-          drawBed(rx + roomW * 0.56, pad + 6, bw, bh, bedAccent);
-          drawBed(rx + roomW * 0.16, corrY + corrH + roomH - bh - 6, bw, bh, bedAccent);
-          drawBed(rx + roomW * 0.56, corrY + corrH + roomH - bh - 6, bw, bh, bedAccent);
+        const bedAccent =
+          code === 'B4'
+            ? '#ef4444'
+            : code === 'B5'
+              ? '#8b5cf6'
+              : code === 'B6'
+                ? '#ec4899'
+                : code === 'B8'
+                  ? '#10b981'
+                  : '#0284c7';
+        const bw = Math.min(24, Math.max(9, roomW * 0.27));
+        const bh = Math.min(34, Math.max(13, roomH * 0.58));
+        if (roomW > 28 && roomH > 20) {
+          drawBed(rx + roomW * 0.15, pad + 8, bw, bh, bedAccent);
+          drawBed(rx + roomW * 0.57, pad + 8, bw, bh, bedAccent);
+          drawBed(rx + roomW * 0.15, corrY + corrH + roomH - bh - 8, bw, bh, bedAccent);
+          drawBed(rx + roomW * 0.57, corrY + corrH + roomH - bh - 8, bw, bh, bedAccent);
         }
       } else {
-        // Admin/Service desks & tables
+        // Admin / Service desks & workstations
         ctx.fillStyle = '#94a3b8';
-        if (roomW > 22 && roomH > 16) {
-          ctx.fillRect(rx + roomW * 0.24, pad + roomH * 0.28, roomW * 0.52, roomH * 0.38);
-          ctx.fillRect(rx + roomW * 0.24, corrY + corrH + roomH * 0.32, roomW * 0.52, roomH * 0.38);
+        if (roomW > 24 && roomH > 18) {
+          ctx.fillRect(rx + roomW * 0.2, pad + roomH * 0.28, roomW * 0.6, roomH * 0.4);
+          ctx.fillRect(rx + roomW * 0.2, corrY + corrH + roomH * 0.3, roomW * 0.6, roomH * 0.4);
         }
       }
     }
@@ -1036,10 +1118,10 @@ export function createOpenRoofInteriorTexture(
     const roomW = (innerW - corrW) / 2;
     const roomH = innerH / roomsAlong;
 
-    ctx.fillStyle = '#dde7f0';
+    ctx.fillStyle = '#d8e6f2';
     ctx.fillRect(corrX, pad + 2, corrW, innerH - 4);
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(corrX, pad);
     ctx.lineTo(corrX, pad + innerH);
@@ -1059,36 +1141,48 @@ export function createOpenRoofInteriorTexture(
     for (let i = 0; i < roomsAlong; i++) {
       const ry = pad + i * roomH;
       if (roomW > 18 && roomH > 18) {
-        ctx.fillStyle = category === 'clinical' ? '#38bdf8' : '#94a3b8';
-        ctx.fillRect(pad + 6, ry + roomH * 0.28, roomW * 0.58, roomH * 0.42);
-        ctx.fillRect(corrX + corrW + roomW * 0.28, ry + roomH * 0.28, roomW * 0.58, roomH * 0.42);
+        ctx.fillStyle = category === 'clinical' ? '#0284c7' : '#94a3b8';
+        ctx.fillRect(pad + 8, ry + roomH * 0.26, roomW * 0.58, roomH * 0.46);
+        ctx.fillRect(corrX + corrW + roomW * 0.26, ry + roomH * 0.26, roomW * 0.58, roomH * 0.46);
       }
     }
   }
 
-  // Subtle architectural centered code badge directly on corridor floor
-  const badgeW = Math.min(cw * 0.44, 118);
-  const badgeH = Math.min(ch * 0.34, 48);
+  // Crisp architectural top-floor identity + official top-floor department badge centered on corridor
+  const rawTopDept = topFloorDepartments[0] || '';
+  const cleanDept = rawTopDept
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\s*·.*$/g, '')
+    .trim();
+  const shortDept = cleanDept.length > 26 ? `${cleanDept.slice(0, 25)}…` : cleanDept;
+
+  const badgeW = Math.min(cw * 0.68, shortDept ? 268 : 132);
+  const badgeH = Math.min(ch * 0.36, shortDept ? 66 : 50);
   const bx = (cw - badgeW) / 2;
   const by = (ch - badgeH) / 2;
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
   ctx.beginPath();
-  ctx.roundRect(bx, by, badgeW, badgeH, 8);
+  ctx.roundRect(bx, by, badgeW, badgeH, 10);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.lineWidth = 2.2;
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = `800 ${Math.round(badgeH * 0.52)}px "JetBrains Mono", monospace`;
+  ctx.font = `800 ${Math.round(badgeH * (shortDept ? 0.36 : 0.48))}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(code, cw / 2, ch / 2 - (floors >= 2 ? badgeH * 0.1 : 0));
+  ctx.fillText(
+    floors >= 2 ? `${code} · TẦNG ${floors}` : code,
+    cw / 2,
+    shortDept ? by + badgeH * 0.34 : ch / 2,
+  );
 
-  if (floors >= 2) {
+  if (shortDept) {
     ctx.fillStyle = '#7dd3fc';
-    ctx.font = `700 ${Math.max(10, Math.round(badgeH * 0.24))}px "Be Vietnam Pro", sans-serif`;
-    ctx.fillText(`TẦNG ${floors} · MỞ MÁI`, cw / 2, ch / 2 + badgeH * 0.28);
+    ctx.font = `700 ${Math.max(11, Math.round(badgeH * 0.23))}px "Be Vietnam Pro", sans-serif`;
+    ctx.fillText(shortDept.toUpperCase(), cw / 2, by + badgeH * 0.72);
   }
 
   return configureColorTexture(canvas, anisotropy);
