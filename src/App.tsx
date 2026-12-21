@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
   Camera,
@@ -67,6 +67,8 @@ import {
 import { AIStudioModal, type AIStudioTab } from './components/AIStudioModal';
 import { EmergencyCard } from './components/EmergencyCard';
 import { PatientJourneyPanel } from './components/PatientJourneyPanel';
+import { WebGLEnableModal } from './components/WebGLEnableModal';
+import { isWebGLAvailable } from './utils/webgl';
 
 interface CustomOrigin {
   lat: number;
@@ -103,6 +105,11 @@ export default function App() {
   const [aiStudioTab, setAiStudioTab] = useState<AIStudioTab>('cinema');
   const [patientJourneyOpen, setPatientJourneyOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
+  // WebGL popup: opens automatically on load when the browser cannot create a
+  // WebGL context, and again if an existing context is lost mid-session.
+  const [webglBlocked, setWebglBlocked] = useState(false);
+  const [webglContextLost, setWebglContextLost] = useState(false);
+  const [webglRetryKey, setWebglRetryKey] = useState(0);
   const [tourActive, setTourActive] = useState(false);
   const [tourStep, setTourStep] = useState(0);
 
@@ -136,12 +143,22 @@ export default function App() {
     digitalHealthOpen ||
     aiStudioOpen ||
     patientJourneyOpen ||
-    emergencyOpen;
+    emergencyOpen ||
+    webglBlocked;
 
   // Apply Tailwind v4 `.dark` class on <html>
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
+
+  // On entering the site: probe WebGL. If it is unavailable, open the guide popup
+  // automatically so the visitor can enable it — there is no 2D fallback.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!isWebGLAvailable()) {
+      setWebglBlocked(true);
+    }
+  }, []);
 
   // Panels initialise their open state from window.innerWidth at mount. When the
   // viewport later shrinks (phone rotation, split window) floating panels would
@@ -458,6 +475,19 @@ export default function App() {
           onCameraChange={handleCameraChange}
           pickingOrigin={pickingOrigin}
           onPickLatLng={handlePickOriginLatLng}
+          webglRetryKey={webglRetryKey}
+          onWebglStatusChange={(blocked) => {
+            setWebglBlocked(blocked);
+            if (!blocked) setWebglContextLost(false);
+          }}
+          onWebglContextLost={() => {
+            setWebglContextLost(true);
+            setWebglBlocked(true);
+          }}
+          onWebglContextRestored={() => {
+            setWebglContextLost(false);
+            setWebglBlocked(false);
+          }}
         />
       </main>
 
@@ -882,6 +912,19 @@ export default function App() {
         open={emergencyOpen}
         onClose={() => setEmergencyOpen(false)}
         onRouteToBlock={handleRouteToBlock}
+      />
+
+      {/* ================================================================
+          WEBGL GUIDE POPUP — opens automatically when WebGL is unavailable
+         ================================================================ */}
+      <WebGLEnableModal
+        open={webglBlocked}
+        contextLost={webglContextLost}
+        onClose={() => setWebglBlocked(false)}
+        onRetry={() => {
+          setWebglContextLost(false);
+          setWebglRetryKey((k) => k + 1);
+        }}
       />
 
       {/* ================================================================

@@ -1,4 +1,4 @@
-# Bệnh viện Đa khoa Hòa Bình — Digital Twin 3D & Dẫn đường vào viện
+﻿# Bệnh viện Đa khoa Hòa Bình — Digital Twin 3D & Dẫn đường vào viện
 
 Ứng dụng web một trang (SPA) dựng mô hình **3D mở mái toàn khuôn viên Bệnh viện Đa khoa Hòa Bình**
 (33 khối nhà, 45 khoa/phòng, 7 cầu nối trên cao, Đường Cù Chính Lan, bờ Sông Đà), kèm dẫn đường
@@ -15,14 +15,14 @@ và mô hình 3D, đồng thời bổ sung:
 
 | Nhóm | Nội dung |
 | --- | --- |
-| **Giao diện** | **100% 3D** — bỏ hoàn toàn bản đồ Leaflet 2D (kèm `leaflet` khỏi dependencies). Chấm điểm xuất phát ngay trên mô hình 3D (raycast xuống mặt đất → toạ độ WGS84). |
+| **Giao diện** | **100% 3D** — bỏ hoàn toàn bản đồ Leaflet 2D (kèm `leaflet` khỏi dependencies) và bỏ mọi bản dựng 2D dự phòng. Chấm điểm xuất phát ngay trên mô hình 3D (raycast xuống mặt đất → toạ độ WGS84). |
 | **Cấp cứu** | Thẻ **Cấp cứu 24/7** luôn hiện trên header, hoạt động **không cần mạng, không cần AI, không cần WebGL**: số 115, tổng đài bệnh viện, 3 bước đường tới Nhà B4, checklist chuẩn bị. |
 | **Quy trình khám** | Panel **Quy trình khám bệnh** 4 bước (A2 → A6 → B3 → TH) có thời gian ước tính, mét nội viện, chọn phương tiện/cổng, dẫn đường từng bước. |
 | **Tra cứu** | Tìm **không dấu tiếng Việt** (`tim mach` → Khoa Nội tim mạch · B7 Tầng 4), kết quả theo **khoa + tầng + khối**, gộp 45 khoa chính thức với sơ đồ tầng của 33 khối. |
 | **Phiếu hẹn** | Đổi thành **“Phiếu chuẩn bị đi khám”** trung thực: có cảnh báo rõ không phải lịch hẹn đã xác nhận, validate họ tên/SĐT VN/ngày khám, lưu cục bộ, xuất **.ics** thêm vào lịch điện thoại. VietQR gắn nhãn **MINH HỌA**. |
 | **Routing** | Sửa lỗi tuyến 3D **xuyên qua Căng tin CT và Nhà B5**, chọn cổng theo phương tiện, tổng khoảng cách các bước khớp tổng tuyến. |
 | **Giờ hoạt động** | Mô hình giờ phục vụ theo khối: cấp cứu 24/7 (B4), nội trú 24/7 (B5, B7, B8, B9…), cận lâm sàng, hành chính, khu kỹ thuật — thay cho suy đoán cũ. |
-| **Độ bền** | 3D tự thử nhiều cấu hình WebGL (kể cả software rasterizer), `ErrorBoundary` toàn app, SPA fallback + `_headers` cho Cloudflare Pages, favicon, thẻ meta/OG, `noscript`. |
+| **WebGL** | Luôn dựng cảnh Three.js gốc. Nếu trình duyệt chưa bật WebGL khi vào trang, **popup hướng dẫn bật WebGL tự động mở** (hướng dẫn theo Chrome/Edge, Firefox, Safari + nút “Bật WebGL & thử lại” không cần tải lại trang). Mất ngữ cảnh WebGL giữa chừng cũng mở lại popup. |
 | **Kiểm thử** | 60+ test `node:test` (dữ liệu, routing hình học, tìm kiếm, phiếu hẹn, cấp cứu, giờ hoạt động, API server) + smoke test giao diện bằng Chrome headless. |
 
 ---
@@ -60,7 +60,7 @@ npm test                      # node:test qua tsx (campus, tìm kiếm, phiếu 
                               #  giờ hoạt động, hành trình, routing hình học, nội dung, API)
 npm run test:server           # riêng test API Express
 node scripts/smoke-ui.mjs --swiftshader   # smoke test giao diện + ảnh chụp (cần preview đang chạy)
-node scripts/smoke-ui.mjs                 # kiểm tra nhánh "không có WebGL" không crash
+node scripts/smoke-ui.mjs                 # kiểm tra nhánh "không có WebGL": popup tự mở, không crash
 npm run test:ui               # tự build + preview + smoke test
 ```
 
@@ -116,7 +116,8 @@ src/
   scene/HospitalScene3D.tsx   # toàn bộ cảnh Three.js (33 khối, cây, đường, tuyến, mưa, flyover)
   scene/textures.ts           # sinh texture bằng canvas (không phụ thuộc ảnh ngoài)
   components/
-    AppErrorBoundary.tsx      # chống trắng trang khi lỗi render/WebGL
+    AppErrorBoundary.tsx      # chống trắng trang khi lỗi render
+    WebGLEnableModal.tsx      # popup tự bật hướng dẫn bật WebGL + nút thử lại
     EmergencyCard.tsx         # thẻ cấp cứu 24/7 (offline)
     PatientJourneyPanel.tsx   # quy trình khám bệnh
     DepartmentSearchModal.tsx # tra cứu khoa phòng không dấu

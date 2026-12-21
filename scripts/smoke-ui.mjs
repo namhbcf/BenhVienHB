@@ -26,7 +26,8 @@ const args = [
 if (useSwiftShader) {
   args.push('--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader');
 } else {
-  // Reproduce the "no WebGL" case: the app must fall back instead of crashing.
+// Reproduce the "no WebGL" case: the app must open the enabling popup instead
+// of crashing or silently downgrading to a 2D renderer.
   args.push('--disable-gpu', '--disable-software-rasterizer', '--disable-webgl');
 }
 
@@ -71,21 +72,31 @@ if (useSwiftShader) {
   const canvas = page.locator('[data-testid="hospital-3d-viewport"] canvas');
   expect((await canvas.count()) > 0, 'canvas 3D được tạo khi có WebGL');
 } else {
-  // No WebGL: the app must NOT show an error — it silently swaps to the
-  // Canvas-2D isometric projector so patients still see the 3D campus.
-  const softScene = page.locator('[data-testid="hospital-soft-3d-viewport"] canvas');
-  expect((await softScene.count()) > 0, 'tự động chuyển sang mô hình 3D tương thích khi không có WebGL');
+  // No WebGL: the popup guiding the visitor to enable WebGL must open by itself.
+  const webglDialog = page.getByRole('dialog', { name: /Bật WebGL để xem mô hình 3D/i });
+  expect((await webglDialog.count()) > 0, 'popup bật WebGL tự mở khi vào trang không có WebGL');
   expect(
-    (await page.getByText('Trình duyệt đang chặn đồ họa 3D (WebGL)').count()) === 0,
-    'không hiện thông báo lỗi WebGL cho người dùng',
+    (await page.getByText('Chế độ tương thích · tự động').count()) === 0,
+    'không còn bản dựng 2D thay thế',
   );
   expect(
-    (await page.getByText('Chế độ tương thích · tự động').count()) > 0,
-    'có nhãn cho biết đang ở chế độ tương thích tự động',
+    (await page.locator('[data-testid="hospital-soft-3d-viewport"]').count()) === 0,
+    'không dùng canvas 2D dự phòng',
   );
+  if ((await webglDialog.count()) > 0) {
+    const dialogText = await webglDialog.innerText();
+    expect(/tăng tốc đồ họa|WebGL/i.test(dialogText), 'popup có hướng dẫn bật WebGL');
+    expect(/Bật WebGL & thử lại/i.test(dialogText), 'popup có nút thử lại WebGL');
+    await page.screenshot({ path: `${OUT_DIR}/01-webgl-popup.png` });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    expect((await webglDialog.count()) === 0, 'Escape đóng được popup WebGL');
+  }
 }
 
-await page.screenshot({ path: `${OUT_DIR}/01-home${useSwiftShader ? '-webgl' : '-nowebgl'}.png` });
+if (useSwiftShader) {
+  await page.screenshot({ path: `${OUT_DIR}/01-home-webgl.png` });
+}
 
 // --- Emergency card ---
 const emergencyBtn = page.getByRole('button', { name: /Hướng dẫn cấp cứu/i });
