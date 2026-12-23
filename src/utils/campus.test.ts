@@ -56,11 +56,17 @@ test('all 33 blocks exist with unique IDs and B8 is shifted left behind B3', () 
   // B6 sits to the right (+X) across the central courtyard from B8
   assert.ok(b6.x > b3.x + 30, `Expected B6.x (${b6.x}) > B3.x + 30`);
   // B7 and B9 sit centered along the central spine behind B8-B6
-  assert.equal(b7.x, b3.x);
-  assert.equal(b9.x, b3.x);
+  assert.equal(b7.x, -3.9);
+  assert.equal(b9.x, -5.02);
+  assert.equal(b8.angleDeg, -2.26);
+  assert.equal(b6.angleDeg, -1.03);
   assert.ok(b7.z < b8.z - 25);
   assert.ok(b9.z < b7.z - 25);
-  assert.equal(SKYBRIDGES.length, 7);
+  assert.equal(SKYBRIDGES.length, 8);
+  assert.deepEqual(
+    SKYBRIDGES.filter(link => link.elevationY === 0).map(link => link.id).sort(),
+    ['br_b3_a1', 'br_b3_tee', 'br_b4_b3', 'br_b6_b5', 'br_b6_b7', 'br_b7_b9', 'br_b8_b6', 'br_b8_b7'],
+  );
 });
 
 test('localToLatLng, latLngToLocal, and Slippy Tile projections are exact 1:1 inverses', () => {
@@ -92,7 +98,7 @@ test('localToLatLng, latLngToLocal, and Slippy Tile projections are exact 1:1 in
   assert.ok(Math.abs(backLL.lng - CAMPUS_GEO_ORIGIN.lng) < 1e-5);
 
   const poly = blockToLatLngPolygon(getBlockById('B3')!);
-  assert.equal(poly.length, 4);
+  assert.equal(poly.length, 8);
 });
 
 test('every single one of the 33 blocks is reachable via Dijkstra from Gate 1 and Gate 2', () => {

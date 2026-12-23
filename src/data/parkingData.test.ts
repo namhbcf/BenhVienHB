@@ -110,7 +110,7 @@ test('số tầng, mái che, loại xe, đối tượng khớp dữ liệu sơ �
   assert.equal(pkc1.gateOut, 'gate1');
   assert.equal(pkc1.covered, true);
   assert.equal(pkc1.levels, 1);
-  assert.equal(pkc1.layout.axis, 'x');
+  assert.equal(pkc1.layout.axis, 'z');
   assert.equal(pkc1.layout.rows, 2);
   assert.ok(pkc1.layout.stallWidthM >= 0.85 && pkc1.layout.stallWidthM <= 1);
 
@@ -129,7 +129,7 @@ test('số tầng, mái che, loại xe, đối tượng khớp dữ liệu sơ �
   assert.equal(pko.kind, 'car');
   assert.equal(pko.audience, 'both');
   assert.equal(pko.covered, true);
-  assert.equal(pko.levels, 3);
+  assert.equal(pko.levels, 1);
   assert.equal(pko.levels, BLOCK_BY_ID.get('PKO')!.floors);
   assert.equal(pko.layout.axis, 'x');
   assert.equal(pko.layout.rows, 2);
@@ -156,8 +156,8 @@ test('sức chứa ước tính đúng khoảng nghiên cứu và capacityNote c
   assert.equal(byId.get('PKK')!.estimatedCapacity, 140);
   assert.equal(byId.get('PKC1')!.estimatedCapacity, 75);
   assert.equal(byId.get('PKC2')!.estimatedCapacity, 170);
-  assert.equal(byId.get('PKO')!.estimatedCapacity, 50);
-  assert.match(byId.get('PKO')!.capacityNote, /40–60/);
+  assert.equal(byId.get('PKO')!.estimatedCapacity, 20);
+  assert.match(byId.get('PKO')!.capacityNote, /18–20/);
 
   for (const facility of PARKING_FACILITIES) {
     assert.ok(Number.isInteger(facility.estimatedCapacity) && facility.estimatedCapacity > 0);

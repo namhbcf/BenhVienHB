@@ -1534,12 +1534,13 @@ export function createHospitalFacadeTexture(
 export function createAsphaltTexture(
   baseHex: string,
   anisotropy: number,
+  blend = 0.8,
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
-  const asphalt = mixHex(sanitizeHexColor(baseHex, '#55595B'), '#55595B', 0.8);
+  const asphalt = mixHex(sanitizeHexColor(baseHex, '#55595B'), '#55595B', blend);
   ctx.fillStyle = asphalt;
   ctx.fillRect(0, 0, 256, 256);
 

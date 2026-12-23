@@ -85,60 +85,80 @@ export const ROAD_NODES: RoadGraphNode[] = [
   { id: 'hon_non_bo_w', x: -14, z: 80, label: 'Vòng trái Hòn non bộ' },
   { id: 'hon_non_bo_e', x: 4, z: 80, label: 'Vòng phải Hòn non bộ' },
   { id: 'hon_non_bo', x: -5, z: 72, label: 'Sảnh chính Nhà B3 (Sau Hòn non bộ)' },
+  // Intermediate points keep the route clear of the 6 m radius basin.
+  { id: 'hon_non_bo_sw', x: -11.36, z: 85.66, label: 'Vòng xuyến B3' },
+  { id: 'hon_non_bo_se', x: 1.36, z: 85.66, label: 'Vòng xuyến B3' },
+  { id: 'hon_non_bo_nw', x: -11.36, z: 74.34, label: 'Vòng xuyến B3' },
+  { id: 'hon_non_bo_ne', x: 1.36, z: 74.34, label: 'Vòng xuyến B3' },
   { id: 'g2_inside', x: 77, z: 83, label: 'Qua Cổng số 2 (Khu để xe khách PKK)' },
 
   // === AVENUE 1 (Front interior boulevard, z = 80) ===
-  { id: 'ave1_w2', x: -96, z: 80, label: 'Trục vành đai Đông Bắc (cạnh A6)' },
-  { id: 'ave1_w1', x: -34, z: 80, label: 'Ngã tư A2 – B3' },
-  { id: 'ave1_e1', x: 24, z: 80, label: 'Ngã tư Nhà thuốc – Siêu thị' },
-  { id: 'ave1_e2', x: 56, z: 80, label: 'Trước sảnh Nhà A1' },
+  { id: 'ave1_w2', x: -89, z: 85.56, label: 'Trục vành đai Đông Bắc (cạnh A6)' },
+  { id: 'ave1_w1', x: -34, z: 81.6, label: 'Ngã tư A2 – B3' },
+  { id: 'ave1_e1', x: 24, z: 81.1, label: 'Ngã tư Nhà thuốc – Siêu thị' },
+  { id: 'ave1_e2', x: 56, z: 82.3, label: 'Trước sảnh Nhà A1' },
 
   // === VERTICAL SPINES IN ROW 1 ===
-  { id: 'spine_w1', x: -34, z: 55, label: 'Hành lang giữa B4 (Cấp cứu) & B3' },
-  { id: 'spine_w2', x: -96, z: 55, label: 'Đường biên Đông Bắc (cạnh A2/B4)' },
+  { id: 'spine_w1', x: -33.7, z: 45, label: 'Hành lang giữa B4 (Cấp cứu) & B3' },
+  { id: 'spine_w2', x: -89.3, z: 55, label: 'Đường biên Đông Bắc (cạnh A2/B4)' },
   { id: 'spine_e1', x: 32, z: 55, label: 'Trục giữa B3 – Căng tin – A1' },
-  { id: 'spine_e2', x: 77, z: 55, label: 'Trục Cổng số 2 (cạnh A1 & PKC2)' },
+  { id: 'spine_e2', x: 75.24, z: 55, label: 'Trục Cổng số 2 (cạnh A1 & PKC2)' },
   // Hành lang phía Đông Siêu thị (x = 31, z = 66): nằm ngoài ST (x max 29.75) và
   // ngoài B3/CT, dùng để từ đại lộ trước mặt tiền vòng xuống trục B3–B6 mà không
   // cắt góc Siêu thị như đoạn chéo ave1_e1 → spine_e1 trước đây.
   { id: 'corr_st_ct_top', x: 31, z: 66, label: 'Hành lang Đông Siêu thị (giữa ST & Căng tin)' },
-  // Hành lang tránh Căng tin CT (footprint x 32.5–41.5, z 41–51):
-  // x = 31 nằm giữa Siêu thị ST (x max 29.25) và CT (x min 32.5) — hở 1.75 m / 1.5 m;
-  // z 34–45 nằm dưới CT (z min 41). Nhờ vậy trục B3 → B6 không còn xuyên mái Căng tin.
   { id: 'corr_st_ct_n', x: 31, z: 45, label: 'Hành lang giữa Siêu thị (ST) & Căng tin (CT)' },
-  { id: 'corr_st_ct_s', x: 31, z: 34, label: 'Ngách sau Căng tin (CT) ra sảnh Nhà B6' },
+  { id: 'corr_st_ct_s', x: 30.5, z: 25, label: 'Ngách sau Căng tin (CT) ra sảnh Nhà B6' },
 
-  // === AVENUE 2 (Between Row 1 [B4/B3/A1] and Row 2 [B8/B6], z = 31) ===
-  { id: 'ave2_w2', x: -96, z: 31, label: 'Ngã ba B16 – B8' },
-  { id: 'ave2_w1', x: -46, z: 31, label: 'Trước sảnh Nhà B8' },
-  { id: 'ave2_c', x: -5, z: 31, label: 'Dưới gầm Đường cầu B3 – B8 – B6' },
-  { id: 'ave2_e1', x: 38, z: 31, label: 'Trước sảnh Nhà B6' },
-  { id: 'ave2_e2', x: 77, z: 31, label: 'Trục Cổng số 2 (cạnh B6 & PKC2)' },
+  // === AVENUE 2 (Between Row 1 [B4/B3/A1] and Row 2 [B8/B6]) ===
+  { id: 'ave2_w2', x: -92, z: 23.5, label: 'Ngã ba B15 – B8' },
+  { id: 'mri_turn', x: -72.2, z: 20.16, label: 'Lối lên dốc MRI nhà 15' },
+  { id: 'b15_aisle', x: -60.6, z: 19.3, label: 'Dãy xe đối diện B8' },
+  { id: 'ave2_w1', x: -47.5, z: 19.9, label: 'Trước sảnh Nhà B8' },
+  { id: 'ave2_c', x: -5, z: 18.9, label: 'Hành lang tầng trệt B3 – B8 – B6' },
+  { id: 'ave2_e1', x: 38, z: 17.98, label: 'Trước sảnh Nhà B6' },
+  { id: 'ave2_e2', x: 75.22, z: 16.95, label: 'Trục Cổng số 2 (cạnh B6 & PKC2)' },
 
   // === CENTRAL PLAZA SPINE BETWEEN B8 AND B6 ===
-  { id: 'plaza_mid', x: -5, z: 12, label: 'Quảng trường trung tâm giữa B8 & B6' },
+  { id: 'plaza_mid', x: -5, z: 1.2, label: 'Quảng trường trung tâm giữa B8 & B6' },
 
-  // === AVENUE 3 (Between Row 2 [B8/B6] and Row 3 [B12/KD/B7/B5/B13], z = -11) ===
-  { id: 'ave3_w2', x: -96, z: -11, label: 'Ngã ba B12 – B8' },
-  { id: 'ave3_w1', x: -46, z: -11, label: 'Trước Khoa Dược (KD) & PKC1' },
-  { id: 'ave3_c', x: -5, z: -11, label: 'Trước sảnh Nhà B7' },
-  { id: 'ave3_e1', x: 48, z: -11, label: 'Trước sảnh Khoa Ung Bướu (B5)' },
-  { id: 'ave3_e2', x: 77, z: -11, label: 'Ngã tư B5 – B13' },
-  // Hành lang giữa Nhà B7 (x max 21) và Khoa Ung bướu B5 (x min 30):
-  // x = 25.5 cách mỗi khối 4.5 m, z −45…−15 phủ trọn chiều sâu B5 (z −38.25…−21.75)
-  // nên tuyến B5/PKO đi vòng qua hông thay vì cắt ngang tòa Ung bướu.
-  { id: 'corr_b7_b5_n', x: 25.5, z: -15, label: 'Hành lang giữa Nhà B7 & Khoa Ung bướu (B5)' },
-  { id: 'corr_b7_b5_s', x: 25.5, z: -45, label: 'Ngách sau B5 ra Nhà để xe PKO' },
+  // === AVENUE 3 (Between Row 2 [B8/B6] and Row 3 [B18/KD/B7/B5/B13]) ===
+  { id: 'b8_west', x: -81.5, z: 22.7, label: 'Đầu nhà B8' },
+  { id: 'b8_bend', x: -81.4, z: -4.3, label: 'Khúc cua trước sảnh B8' },
+  { id: 'b8_entry', x: -81.9, z: 3.1, label: 'Sảnh bên B8' },
+  { id: 'b8_turn', x: -81.35, z: -10.8, label: 'Lối sang PKC1' },
+  { id: 'b18_front', x: -73.6, z: -27, label: 'Trước nhà B18' },
+  { id: 'b18_end', x: -74.65, z: -44.85, label: 'Cuối nhà B18' },
+  { id: 'ave3_w2', x: -92, z: -11, label: 'Ngã ba B18 – B8' },
+  { id: 'b18_turn', x: -72.65, z: -10.7, label: 'Lối bên hông B18' },
+  { id: 'ave3_w1', x: -37, z: -11, label: 'Trước Khoa Dược (KD)' },
+  { id: 'ave3_c', x: -5, z: -13.7, label: 'Trước sảnh Nhà B7' },
+  { id: 'ave3_e1', x: 50, z: -16, label: 'Trước sảnh Khoa Ung Bướu (B5)' },
+  { id: 'ave3_e2', x: 75.19, z: -15, label: 'Ngã tư B5 – B13' },
+  { id: 'corr_b7_b5_n', x: 29.6, z: -16, label: 'Hành lang giữa Nhà B7 & Khoa Ung bướu (B5)' },
+  { id: 'corr_b7_b5_s', x: 29.6, z: -43.2, label: 'Ngách sau B5 ra Nhà để xe PKO' },
 
-  // === AVENUE 4 (Between Row 3 [B7/B5] and Row 4 [ĐT/B9/PKO/B11], z = -49) ===
-  { id: 'ave4_w2', x: -96, z: -49, label: 'Ngã ba Nhà Đại Thể (ĐT)' },
-  { id: 'ave4_w1', x: -42, z: -49, label: 'Trục giữa KD – B7 – B9' },
-  { id: 'ave4_c', x: -5, z: -49, label: 'Trước sảnh Nhà B9' },
-  { id: 'ave4_e1', x: 48, z: -49, label: 'Trước Nhà để xe PKO' },
-  { id: 'ave4_e2', x: 77, z: -49, label: 'Ngã tư B11 – XLNT – PKO' },
+  // === AVENUE 4 (Between Row 3 [B7/B5] and Row 4 [ĐT/B9/PKO/B11]) ===
+  { id: 'ave4_w2', x: -90.2, z: -44.6, label: 'Ngã ba Nhà Đại Thể (ĐT)' },
+  { id: 'ave4_w1', x: -37.5, z: -45.35, label: 'Trục giữa KD – B7 – B9' },
+  { id: 'ave4_c', x: -5, z: -45.82, label: 'Trước sảnh Nhà B9' },
+  { id: 'ave4_e1', x: 48, z: -46.59, label: 'Trước Nhà để xe PKO' },
+  { id: 'ave4_e2', x: 73, z: -46.9, label: 'Ngã tư B12 – XLNT – PKO' },
+
+  // 153356 01:27–03:49: around the rear of B9 and the utility court.
+  { id: 'b9_west_turn', x: -56.9, z: -45.1, label: 'Lối về Nhà Đại Thể' },
+  { id: 'b9_west', x: -56.96, z: -63.9, label: 'Dãy xe phía C14' },
+  { id: 'b9_c14', x: -57.18, z: -77.18, label: 'Ngã rẽ nhà C14' },
+  { id: 'c14_door', x: -61.9, z: -77.04, label: 'Trước hiên C14' },
+  { id: 'b9_tank', x: -41.85, z: -78.7, label: 'Lối qua khu bể nước' },
+  { id: 'b9_pump', x: -22.4, z: -77.52, label: 'Sau B9, cạnh trạm bơm' },
+  { id: 'b9_power', x: 5.2, z: -77.93, label: 'Sau B9, cạnh trạm điện' },
+  { id: 'b9_east', x: 26.95, z: -78.12, label: 'Góc sau B9' },
+  { id: 'b9_shelter', x: 26.85, z: -55.19, label: 'Lối cạnh bãi ô tô' },
+  { id: 'b9_east_turn', x: 26.9, z: -46.28, label: 'Ngã ba B9 – B5' },
 
   // === REAR RING ROAD (Đường vành đai phục vụ tang lễ, z = -100) ===
-  { id: 'ring_nw', x: -96, z: -100, label: 'Góc Đông Bắc Đường vành đai tang lễ' },
+  { id: 'ring_nw', x: -90.3, z: -100, label: 'Góc Đông Bắc Đường vành đai tang lễ' },
   { id: 'ring_w1', x: -56, z: -100, label: 'Đường vành đai (sau C14 & Bể nước)' },
   { id: 'ring_c', x: -5, z: -100, label: 'Đường vành đai (khu Trạm bơm · Gas · Điện)' },
   { id: 'ring_e1', x: 52, z: -100, label: 'Đường vành đai (sau PKO & XLNT)' },
@@ -146,7 +166,7 @@ export const ROAD_NODES: RoadGraphNode[] = [
   // Hành lang giữa Nhà để xe PKO (x max 67) và Khu xử lý chất thải XLNT (x min 74):
   // x = 70.5 hở 3.5 m mỗi bên, z −84…−56 ôm trọn XLNT (z −80…−68) để trục PKO → vành đai
   // không còn chạy xuyên nhà xử lý chất thải.
-  { id: 'corr_pko_xlnt_n', x: 70.5, z: -56, label: 'Hành lang hẹp giữa PKO & Khu xử lý chất thải' },
+  { id: 'corr_pko_xlnt_n', x: 70.5, z: -61, label: 'Hành lang hẹp giữa PKO & Khu xử lý chất thải' },
   { id: 'corr_pko_xlnt_s', x: 70.5, z: -84, label: 'Ngách sau XLNT ra Đường vành đai' },
 ];
 
@@ -158,10 +178,14 @@ export const INTERNAL_EDGES: [string, string][] = [
   // Gate 1 threshold & Hòn non bộ loop
   ['ccl_g1_curb', 'g1_inside'],
   ['g1_inside', 'hon_non_bo_s'],
-  ['hon_non_bo_s', 'hon_non_bo_w'],
-  ['hon_non_bo_s', 'hon_non_bo_e'],
-  ['hon_non_bo_w', 'hon_non_bo'],
-  ['hon_non_bo_e', 'hon_non_bo'],
+  ['hon_non_bo_s', 'hon_non_bo_sw'],
+  ['hon_non_bo_sw', 'hon_non_bo_w'],
+  ['hon_non_bo_s', 'hon_non_bo_se'],
+  ['hon_non_bo_se', 'hon_non_bo_e'],
+  ['hon_non_bo_w', 'hon_non_bo_nw'],
+  ['hon_non_bo_nw', 'hon_non_bo'],
+  ['hon_non_bo_e', 'hon_non_bo_ne'],
+  ['hon_non_bo_ne', 'hon_non_bo'],
   ['hon_non_bo_w', 'ave1_w1'],
   ['hon_non_bo_e', 'ave1_e1'],
 
@@ -183,16 +207,16 @@ export const INTERNAL_EDGES: [string, string][] = [
   // (x 20.75–29.25, z 50–62, cộng lề 0.5 m là x ≤ 29.75). Đi vòng qua hành lang x = 31.
   ['ave1_e1', 'corr_st_ct_top'],
   ['corr_st_ct_top', 'spine_e1'],
-  // [SỬA] Trước đây là ['spine_e1', 'ave2_e1'] — đoạn (32,55)→(38,31) cắt chéo Căng tin CT
-  // (x 32.5–41.5, z 41–51). Thay bằng hành lang x = 31: spine_e1 → corr_st_ct_n (31,45)
-  // → corr_st_ct_s (31,34) → ave2_e1 (38,31) chỉ men theo hông Đông CT.
   ['spine_e1', 'corr_st_ct_n'],
   ['corr_st_ct_n', 'corr_st_ct_s'],
   ['corr_st_ct_s', 'ave2_e1'],
   ['spine_e2', 'ave2_e2'],
 
   // Avenue 2 horizontal
-  ['ave2_w2', 'ave2_w1'],
+  ['ave2_w2', 'b8_west'],
+  ['b8_west', 'mri_turn'],
+  ['mri_turn', 'b15_aisle'],
+  ['b15_aisle', 'ave2_w1'],
   ['ave2_w1', 'ave2_c'],
   ['ave2_c', 'ave2_e1'],
   ['ave2_e1', 'ave2_e2'],
@@ -204,7 +228,15 @@ export const INTERNAL_EDGES: [string, string][] = [
   ['ave2_e2', 'ave3_e2'],
 
   // Avenue 3 horizontal
-  ['ave3_w2', 'ave3_w1'],
+  ['ave3_w2', 'b8_turn'],
+  ['b8_turn', 'b18_turn'],
+  ['b8_west', 'b8_entry'],
+  ['b8_entry', 'b8_bend'],
+  ['b8_bend', 'b8_turn'],
+  ['b8_bend', 'b18_turn'],
+  ['b18_turn', 'b18_front'],
+  ['b18_front', 'b18_end'],
+  ['b18_turn', 'ave3_w1'],
   ['ave3_w1', 'ave3_c'],
   ['ave3_c', 'ave3_e1'],
   ['ave3_e1', 'ave3_e2'],
@@ -213,16 +245,28 @@ export const INTERNAL_EDGES: [string, string][] = [
   ['ave3_w2', 'ave4_w2'],
   ['ave3_w1', 'ave4_w1'],
   // [SỬA] Trước đây là ['ave3_e1', 'ave4_e1'] — đoạn (48,−11)→(48,−49) xuyên Khoa Ung bướu B5
-  // (x 30–66, z −38.25…−21.75). Đi vòng qua hành lang x = 25.5 (giữa B7 và B5).
+  // (x 30–66, z −38.25…−21.75). Đi vòng qua hành lang x = 29.6 (giữa B7 và B5).
   ['ave3_e1', 'corr_b7_b5_n'],
   ['corr_b7_b5_n', 'corr_b7_b5_s'],
   ['corr_b7_b5_s', 'ave4_e1'],
   ['ave3_e2', 'ave4_e2'],
 
   // Avenue 4 horizontal
-  ['ave4_w2', 'ave4_w1'],
+  ['ave4_w2', 'b18_end'],
+  ['b18_end', 'b9_west_turn'],
+  ['b9_west_turn', 'ave4_w1'],
+  ['b9_west_turn', 'b9_west'],
+  ['b9_west', 'b9_c14'],
+  ['b9_c14', 'c14_door'],
+  ['b9_c14', 'b9_tank'],
+  ['b9_tank', 'b9_pump'],
+  ['b9_pump', 'b9_power'],
+  ['b9_power', 'b9_east'],
+  ['b9_east', 'b9_shelter'],
+  ['b9_shelter', 'b9_east_turn'],
   ['ave4_w1', 'ave4_c'],
-  ['ave4_c', 'ave4_e1'],
+  ['ave4_c', 'b9_east_turn'],
+  ['b9_east_turn', 'ave4_e1'],
   ['ave4_e1', 'ave4_e2'],
 
   // Vertical connections Row 4 -> Rear Ring Road

@@ -189,7 +189,7 @@ export function BuildingInspector({
                 aria-hidden="true"
                 style={{ color: 'var(--hb-brand)' }}
               />
-              <span className="truncate">Phân bổ khoa, phòng ban theo tầng</span>
+              <span className="truncate">Khoa, phòng theo tầng</span>
             </span>
             <span
               className="shrink-0 font-mono text-[10.5px] font-medium tabular-nums"

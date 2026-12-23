@@ -1,3 +1,4 @@
+import { fieldFootprints } from '../data/fieldFootprints';
 import type { HospitalBlock } from '../data/hospitalData';
 import { REAL_HOSPITAL_PARCEL_LOCAL } from '../data/realOsmContext';
 
@@ -89,6 +90,11 @@ export function latLngToLocal(lat: number, lng: number): LocalPoint {
  * Compute WGS84 polygon corners for any HospitalBlock so Leaflet draws the exact rotated footprint.
  */
 export function blockToLatLngPolygon(block: HospitalBlock): [number, number][] {
+  const polygon = fieldFootprints[block.id];
+  if (polygon) return polygon.map(([x,z]) => {
+    const point = localToLatLng(x,z);
+    return [point.lat,point.lng];
+  });
   const hw = block.w / 2;
   const hd = block.d / 2;
   const corners: LocalPoint[] = [
@@ -98,7 +104,10 @@ export function blockToLatLngPolygon(block: HospitalBlock): [number, number][] {
     { x: block.x - hw, z: block.z + hd },
   ];
   return corners.map((c) => {
-    const p = localToLatLng(c.x, c.z);
+    const a = (block.angleDeg ?? 0) * Math.PI / 180;
+    const dx = c.x - block.x, dz = c.z - block.z;
+    const p = localToLatLng(block.x + dx * Math.cos(a) - dz * Math.sin(a),
+      block.z + dx * Math.sin(a) + dz * Math.cos(a));
     return [p.lat, p.lng];
   });
 }

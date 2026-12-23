@@ -1,3 +1,4 @@
+import { videoRoutes } from './data/videoRoutes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   CAMERA_PRESETS,
+  CAMERA_GROUPS,
   getBlockById,
   HOSPITAL_PROFILE_2026,
   type GateId,
@@ -104,9 +106,8 @@ export default function App() {
   );
 
   // Clean, streamlined panels & modals (Zero YouTube clutter)
-  const [routePanelOpen, setRoutePanelOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
-  );
+  const [routePanelOpen, setRoutePanelOpen] = useState(false);
+  const [showLabels, setShowLabels] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoInitialTab, setInfoInitialTab] = useState<HospitalInfoTab>('overview');
@@ -365,9 +366,13 @@ export default function App() {
     setActivePreset('overview');
   };
 
+  const currentRoute = videoRoutes.find(route => route.views.some(view => view.id === activePreset));
+  const currentStop = currentRoute?.views.findIndex(view => view.id === activePreset) ?? -1;
   const handleSelectPreset = (presetId: string) => {
     setDriveAlongRoute(false);
     setTourActive(false);
+    setRoutePanelOpen(false);
+    setSelectedBlockId(null);
     setActivePreset(presetId);
     sceneRef.current?.flyToPreset(presetId);
   };
@@ -477,7 +482,9 @@ export default function App() {
           ref={sceneRef}
           selectedBlockId={selectedBlockId}
           onSelectBlock={handleSelectBlock}
-          activeRoute={activeRoute}
+          activeRoute={routePanelOpen || driveAlongRoute ? activeRoute : null}
+          onSelectView={handleSelectPreset}
+          showLabels={showLabels && !tourActive && !pickingOrigin && !driveAlongRoute}
           showGreenery={showGreenery}
           lightingMode={lightingMode}
           driveAlongRoute={driveAlongRoute}
@@ -546,7 +553,7 @@ export default function App() {
                   <span className="hidden lg:inline">{HOSPITAL_PROFILE_2026.officialName}</span>
                 </h1>
                 <span className="hb-muted hidden truncate text-[10.5px] font-medium md:block">
-                  Sổ tay chỉ dẫn 3D · 33 khối mở mái · 45 khoa phòng
+                  Sổ tay chỉ dẫn 3D · 33 khối nhà · 45 khoa phòng
                 </span>
               </span>
             </button>
@@ -629,7 +636,10 @@ export default function App() {
               <button
                 type="button"
                 aria-label="Gửi xe và lối vào khuôn viên"
-                onClick={() => setParkingOpen(true)}
+                onClick={() => {
+                  setRoutePanelOpen(false);
+                  setParkingOpen(true);
+                }}
                 className="hb-navlink hidden sm:inline-flex"
               >
                 <Car className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
@@ -849,7 +859,7 @@ export default function App() {
       {/* ================================================================
           BOTTOM DOCK — plate of camera views & atmosphere controls
          ================================================================ */}
-      <div className="fixed bottom-4 left-1/2 z-[850] flex max-w-[calc(100vw-20px)] -translate-x-1/2 flex-col items-center">
+      <div className="fixed bottom-4 left-1/2 z-[850] flex w-[calc(100vw-20px)] lg:w-max max-w-[calc(100vw-20px)] -translate-x-1/2 flex-col items-center">
         <button
           type="button"
           onClick={() => setDockCollapsed((v) => !v)}
@@ -869,7 +879,7 @@ export default function App() {
         </button>
 
         {!dockCollapsed && (
-          <div className="hb-sheet hb-scroll flex max-w-full flex-nowrap items-stretch gap-0 overflow-x-auto p-1 md:justify-center">
+          <div className="hb-sheet flex w-full max-w-full flex-wrap items-stretch gap-1 overflow-hidden p-1 lg:flex-nowrap lg:gap-0">
             <span
               className="hb-muted hidden shrink-0 items-center px-2.5 sm:flex"
               aria-hidden="true"
@@ -877,7 +887,27 @@ export default function App() {
               <Camera className="h-3.5 w-3.5" strokeWidth={1.6} />
             </span>
 
-            {CAMERA_PRESETS.map((preset) => {
+            <select
+              aria-label="Góc nhìn bệnh viện"
+              value={activePreset}
+              onChange={e => handleSelectPreset(e.target.value)}
+              className="h-9 min-w-0 flex-1 rounded bg-[var(--hb-ink)] px-2 text-xs font-semibold text-[var(--hb-bg)] lg:flex-none lg:max-w-52"
+            >
+              {CAMERA_GROUPS.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.views.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            {currentRoute && [-1,1].map(step => {
+              const next = currentRoute.views[currentStop + step];
+              return <button key={step} disabled={!next} title={next?.label}
+                aria-label={step < 0 ? 'Mốc trước' : 'Mốc tiếp theo'}
+                className="h-9 w-9 shrink-0 rounded border disabled:opacity-30"
+                onClick={() => handleSelectPreset(next.id)}>{step < 0 ? '←' : '→'}</button>;
+            })}
+            <div className="hb-scroll hidden min-w-0 flex-1 overflow-x-auto xl:flex">
+            {CAMERA_PRESETS.filter(p => ['overview','plan','gate1','gate2'].includes(p.id)).map((preset) => {
               const active = activePreset === preset.id && !driveAlongRoute && !tourActive;
               return (
                 <button
@@ -885,20 +915,26 @@ export default function App() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleSelectPreset(preset.id)}
-                  className={`hb-chip hb-chip-plain h-8 px-2.5 text-[11px] ${active ? 'is-active' : ''}`}
+                  className={`hb-chip hb-chip-plain h-8 shrink-0 px-2.5 text-[11px] ${active ? 'is-active' : ''}`}
                 >
                   {preset.label}
                 </button>
               );
             })}
-
-            <span className="mx-1 my-1.5 w-px shrink-0 bg-[var(--hb-line)]" aria-hidden="true" />
+            </div>
+            <div className="flex basis-full flex-wrap items-center justify-center gap-0.5 lg:basis-auto lg:shrink-0 lg:flex-nowrap lg:pl-1">
+            <span className="mx-1 my-1.5 hidden h-5 w-px shrink-0 bg-[var(--hb-line)] sm:block" aria-hidden="true" />
+            <button type="button" aria-pressed={showLabels}
+              onClick={() => setShowLabels(value => !value)}
+              className={`hb-chip hb-chip-plain h-8 shrink-0 px-2.5 text-[11px] ${showLabels ? 'is-active' : ''}`}>
+              Mã tòa
+            </button>
 
             <button
               type="button"
               aria-pressed={showGreenery}
               onClick={() => setShowGreenery((v) => !v)}
-              className={`hb-chip hb-chip-plain h-8 px-2.5 text-[11px] ${showGreenery ? 'is-active' : ''}`}
+              className={`hb-chip hb-chip-plain h-8 shrink-0 px-2.5 text-[11px] ${showGreenery ? 'is-active' : ''}`}
             >
               <Trees className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
               Cây xanh
@@ -908,7 +944,7 @@ export default function App() {
               type="button"
               onClick={handleCycleLighting}
               title="Chuyển ánh sáng: Ban ngày → Hoàng hôn → Ban đêm"
-              className="hb-chip hb-chip-plain h-8 px-2.5 text-[11px]"
+              className="hb-chip hb-chip-plain h-8 shrink-0 px-2.5 text-[11px]"
             >
               {lightingMode === 'night' ? (
                 <Moon className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
@@ -923,11 +959,12 @@ export default function App() {
             <button
               type="button"
               onClick={handleCaptureImage}
-              className="hb-chip hb-chip-plain h-8 px-2.5 text-[11px]"
+              className="hb-chip hb-chip-plain h-8 shrink-0 px-2.5 text-[11px]"
             >
               <Download className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
               Lưu ảnh
             </button>
+            </div>
           </div>
         )}
       </div>
@@ -935,12 +972,12 @@ export default function App() {
       {/* Drawing-sheet caption (editorial plate) */}
       {!selectedBlock && !tourActive && (
         <div className="hb-surface pointer-events-none fixed bottom-[84px] left-4 z-[820] hidden max-w-[276px] border border-[var(--hb-line-strong)] px-3.5 py-2.5 lg:block">
-          <p className="hb-eyebrow">Bản vẽ 01 · Toàn cảnh khuôn viên</p>
+          <p className="hb-eyebrow">{CAMERA_PRESETS.find(p => p.id === activePreset)?.label} · BVĐK Hòa Bình</p>
           <p className="hb-serif mt-1 text-[13.5px] italic leading-snug text-[var(--hb-ink)]">
-            33 khối nhà · 7 cầu nối · 3,9 ha bên bờ Sông Đà
+            Bấm mã tòa để xem khoa và tầng
           </p>
           <p className="hb-muted mt-1.5 font-mono text-[9.5px] tracking-[0.08em]">
-            TỶ LỆ 1:1 · HƯỚNG NHÌN {String(cameraBearingDeg).padStart(3, '0')}°
+            MÔ PHỎNG · HƯỚNG NHÌN {String(cameraBearingDeg).padStart(3, '0')}°
           </p>
         </div>
       )}

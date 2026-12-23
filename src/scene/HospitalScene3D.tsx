@@ -1,3 +1,9 @@
+import { courtyardTrees } from '../data/courtyardTrees';
+import { buildGroundCorridors } from './groundCorridors';
+import { buildFieldParking } from './fieldParking';
+import { fieldLandmarks } from '../data/fieldFootprints';
+import { buildFieldExterior } from './fieldExterior';
+import { makeEnclosure } from './enclosure';
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -7,7 +13,6 @@ import {
   CAMERA_PRESETS,
   HOSPITAL_BLOCKS,
   HOSPITAL_GATES,
-  SKYBRIDGES,
   type HospitalBlock,
 } from '../data/hospitalData';
 import {
@@ -18,13 +23,12 @@ import {
   latLngToLocal,
   localToLatLng,
 } from '../utils/geoProjection';
-import { INTERNAL_EDGES, ROAD_NODES } from '../utils/campusRouting';
+import { makeCampusGround } from './campusGround';
 import type { CombinedEntranceRoute } from '../utils/campusRouting';
 import {
   createArchitecturalTerrainTexture,
   createAsphaltTexture,
   createCanopySignTexture,
-  createContactShadowTexture,
   createDirectionSignTexture,
   createEmergencySignTexture,
   createFacadeHeaderSignTexture,
@@ -70,6 +74,8 @@ interface HospitalScene3DProps {
   onSelectBlock: (blockId: string | null) => void;
   activeRoute: CombinedEntranceRoute | null;
   showGreenery: boolean;
+  showLabels: boolean;
+  onSelectView: (id: string) => void;
   lightingMode: LightingMode3D;
   driveAlongRoute: boolean;
   onDriveFinished?: () => void;
@@ -494,6 +500,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       onSelectBlock,
       activeRoute,
       showGreenery,
+      showLabels,
+      onSelectView,
       lightingMode,
       driveAlongRoute,
       onDriveFinished,
@@ -507,6 +515,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
     },
     ref,
   ) {
+    const labelsRef = useRef<HTMLDivElement>(null);
     const mountRef = useRef<HTMLDivElement | null>(null);
 
     // Keep live props accessible inside imperative Three.js loop without remounting WebGL
@@ -630,10 +639,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       pmremGenerator.dispose();
 
       // Balanced warm key + cool hemisphere fill
-      const hemiLight = new THREE.HemisphereLight(0xdfeaf0, 0x94a58a, 0.62);
+      const hemiLight = new THREE.HemisphereLight(0xdfeaf0, 0x909a96, 0.62);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(0xffefd2, 1.85);
+      const sunLight = new THREE.DirectionalLight(0xfff4df, 1.85);
       sunLight.position.set(-140, 210, 165);
       sunLight.castShadow = !isSoftwareGl;
       sunLight.shadow.mapSize.set(2048, 2048);
@@ -656,7 +665,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       controls.enableDamping = !isSoftwareGl;
       controls.dampingFactor = 0.07;
       controls.maxPolarAngle = Math.PI / 2 - 0.04;
-      controls.minDistance = 28;
+      controls.minDistance = 8;
       controls.maxDistance = 460;
       controls.update();
 
@@ -811,7 +820,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       scene.add(riverBank);
 
       const asphaltTex = trackTex(createAsphaltTexture('#475569', maxAniso));
-      const internalAsphaltTex = trackTex(createAsphaltTexture('#556274', maxAniso));
+      const internalAsphaltTex = trackTex(createAsphaltTexture('#96999a', maxAniso, 0.15));
+      internalAsphaltTex.repeat.set(2, 1);
       const lawnTex = trackTex(createLushGrassTexture(maxAniso));
       const asphaltMat = trackMat(
         new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.88 }),
@@ -959,51 +969,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       // ================================================================
       // 2. CAMPUS BASE, INTERNAL PAVED ROAD NETWORK & PERIMETER FENCE
       // ================================================================
-      // Nền khuôn viên lát bê tông/gạch sáng màu; đường xe chạy được vẽ riêng bên dưới.
-      const campusPavingMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xc5beae, roughness: 0.94 }),
-      );
-      const campusBase = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(208, 0.16, 214)),
-        campusPavingMat,
-      );
-      campusBase.position.set(0, 0.04, 0);
-      campusBase.receiveShadow = true;
-      scene.add(campusBase);
-
-      // Mạng đường xe nội viện thực tế: lấy đúng các tuyến trong đồ thị dẫn đường
-      // (ROAD_NODES / INTERNAL_EDGES) để mặt đường 3D và chỉ dẫn khớp nhau.
-      const roadNodeMap = new Map(ROAD_NODES.map((n) => [n.id, n]));
-      const internalRoadMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0x4c5257, roughness: 0.93, metalness: 0.02 }),
-      );
-      const internalRoadWidth = (a: string, b: string): number => {
-        const both = `${a} ${b}`;
-        if (/ccl_|g1_|g2_|g1\b|g2\b/.test(both)) return 11;
-        if (/hon_non_bo/.test(both)) return 8.6;
-        if (/ave/.test(both)) return 9;
-        if (/ring|thd_/.test(both)) return 7.4;
-        if (/spine|corr_|plaza/.test(both)) return 6.2;
-        return 6.8;
-      };
-      for (const [aId, bId] of INTERNAL_EDGES) {
-        const na = roadNodeMap.get(aId);
-        const nb = roadNodeMap.get(bId);
-        if (!na || !nb) continue;
-        const ribbonGeo = createPathRibbonGeometry(
-          [
-            { x: na.x, z: na.z },
-            { x: nb.x, z: nb.z },
-          ],
-          internalRoadWidth(aId, bId),
-          0.15,
-        ).geometry;
-        trackGeo(ribbonGeo);
-        const roadMesh = new THREE.Mesh(ribbonGeo, internalRoadMat);
-        roadMesh.receiveShadow = true;
-        scene.add(roadMesh);
-      }
-
       // Sân ngõ nhựa nối từ lòng đường Cù Chính Lan vào Cổng 1 & Cổng 2 (không có dải phân cách chắn giữa)
       const speedBumpYellowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe1b737, roughness: 0.7 }));
       const speedBumpDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.8 }));
@@ -1053,46 +1018,11 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       starPlaza.position.set(-5, 0.16, 98.5);
       scene.add(starPlaza);
 
-      // Raised light-concrete building block pads & courtyard lawns (so internal roads read super crisply!)
-      const padMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.88 }));
-      const padSpecs: [number, number, number, number][] = [
-        // Frontage strip left & right of Gate 1 & Gate 2
-        [-54, 98, 78, 13],
-        [40, 98, 66, 13],
-        [94, 97, 17, 15],
-        // Row 1 pads
-        [-65, 55, 50, 36], // A2, B4, B16
-        [-5, 55, 50, 27], // B3
-        [45, 54, 48, 29], // ST, CT, A1
-        // Row 2 pads (B8 shifted LEFT, B6 RIGHT, PKC2 far right!)
-        [-46, 8, 56, 29], // B8 + PKC1
-        [38, 12, 54, 22], // B6
-        [92, 28, 14, 58], // PKC2
-        // Row 3 pads
-        [-67, -30, 44, 24], // B12 + KD
-        [-5, -30, 58, 22], // B7
-        [48, -30, 42, 22], // B5
-        [89, -26, 21, 18], // B13
-        // Row 4 pads
-        [-72, -70, 30, 25], // ĐT + C14
-        [-5, -68, 58, 22], // B9
-        [48, -68, 44, 22], // PKO
-        [88, -70, 28, 29], // XLNT + B11
-        // Row 5 utility strip
-        [-24, -88, 86, 13], // TN, TB, GAS, TD
-        [52, -89, 24, 12], // NXNT
-      ];
-      for (const [px, pz, pw, pd] of padSpecs) {
-        const pad = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(pw, 0.22, pd)), padMat);
-        pad.position.set(px, 0.14, pz);
-        pad.receiveShadow = true;
-        scene.add(pad);
-      }
 
       // Lush courtyard lawn squares (between B3 & A1, and rear gardens)
       const gardenSpecs: [number, number, number, number][] = [
-        [34, 61, 18, 10],
-        [-5, 12, 24, 16], // Open central plaza courtyard under T-bridge between B8 & B6!
+        [35.6, 65, 6, 11],
+        [-14, 8, 9, 9], // Open central plaza courtyard under T-bridge between B8 & B6!
         [14, -88, 14, 10],
       ];
       for (const [gx, gz, gw, gd] of gardenSpecs) {
@@ -1104,29 +1034,13 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       addRoadLabel('ĐƯỜNG VÀNH ĐAI', -8, -100, 30, 3.0, 0, '#d8d2bd');
 
-      // === HÒN NON BỘ FOUNTAIN ROUNDABOUT (x = -5, z = 79.5) ===
+      // === HÒN NON BỘ (x = -5, z = 80) ===
       const hnbGroup = new THREE.Group();
-      hnbGroup.position.set(-5, 0.15, 79.5);
-      const basinOuter = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(5.6, 6.0, 0.65, 28)),
-        trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 })),
-      );
-      basinOuter.position.y = 0.32;
-      hnbGroup.add(basinOuter);
-      const basinWater = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(4.9, 4.9, 0.55, 28)),
-        trackMat(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.15 })),
-      );
-      basinWater.position.y = 0.38;
-      hnbGroup.add(basinWater);
-      const rockMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.92 }));
-      const rockMain = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(2.5, 1)), rockMat);
-      rockMain.position.set(0, 2.3, 0);
-      rockMain.scale.set(0.95, 1.35, 0.85);
-      hnbGroup.add(rockMain);
-      const rockSub = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.5, 0)), rockMat);
-      rockSub.position.set(1.5, 1.4, 0.7);
-      hnbGroup.add(rockSub);
+      hnbGroup.position.set(-5, 0.15, 80);
+      const island = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(5.31,5.54,0.29,42)), lawnMat);
+      island.position.y = 0.135;
+      island.receiveShadow = true;
+      hnbGroup.add(island);
       scene.add(hnbGroup);
 
       // === ENTRANCE GATE ARCHES (CỔNG SỐ 1 & CỔNG SỐ 2) ===
@@ -1171,9 +1085,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         scene.add(g);
       };
 
+      const frontArchZ = 106.5;
       buildGateArch(
         HOSPITAL_GATES.gate1.x,
-        106.5,
+        frontArchZ,
         15.5,
         'BỆNH VIỆN ĐA KHOA HÒA BÌNH',
         'CỔNG SỐ 1 · LỐI Ô TÔ KHÁCH HÀNG & CẤP CỨU 24/7',
@@ -1181,7 +1096,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       );
       buildGateArch(
         HOSPITAL_GATES.gate2.x,
-        106.5,
+        frontArchZ,
         12.0,
         'CỔNG SỐ 2 · BỆNH VIỆN ĐA KHOA HÒA BÌNH',
         'LỐI XE MÁY KHÁCH HÀNG & KHU HÀNH CHÍNH A1',
@@ -1218,16 +1133,18 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           scene.add(seg);
         }
       };
-      buildBarrier(HOSPITAL_GATES.gate1.x + 6.1, 111.4, 8.4, 0.14);
-      buildBarrier(HOSPITAL_GATES.gate2.x + 5.4, 112.6, 7.6, 0.14);
+      // Cù Chính Lan lies along +Z. Both checkpoints are inside the arches.
+      const checkpointZ = frontArchZ - 6;
+      buildBarrier(HOSPITAL_GATES.gate1.x + 6.1, checkpointZ, 8.4);
+      buildBarrier(HOSPITAL_GATES.gate2.x + 5.4, checkpointZ, 7.6);
       buildBarrier(HOSPITAL_GATES.gate_rear.x + 4.4, HOSPITAL_GATES.gate_rear.z, 7.8, 0.12);
 
-      // Chốt bảo vệ nhỏ tại Cổng số 2 (bên phải cổng, giữa trụ cổng và hàng rào)
+      // Chốt bảo vệ nhỏ tại Cổng số 2 (cạnh barie xe máy, phía trong cổng)
       const boothWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xebe4d4, roughness: 0.86 }));
       const boothRoofMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3f6e68, roughness: 0.55, metalness: 0.25 }));
       const boothGlassMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2c4b50, roughness: 0.18, metalness: 0.35 }));
       const booth = new THREE.Group();
-      booth.position.set(85.9, 0.14, 108.9);
+      booth.position.set(HOSPITAL_GATES.gate2.x + 7.5, 0.14, checkpointZ);
       const boothBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.9, 0.5, 2.5)), boothWallMat);
       boothBase.position.y = 0.25;
       booth.add(boothBase);
@@ -1246,19 +1163,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       booth.add(boothRoof);
       scene.add(booth);
 
-      // Perimeter low hospital fence along frontage (with gaps for Gate 1 & Gate 2)
-      const fenceWallMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe4decd, roughness: 0.86 }));
-      const fenceSegments: [number, number][] = [
-        [-104, -14],
-        [4, 70],
-        [88, 104],
-      ];
-      for (const [fx1, fx2] of fenceSegments) {
-        const w = fx2 - fx1;
-        const fence = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, 1.5, 0.4)), fenceWallMat);
-        fence.position.set((fx1 + fx2) / 2, 0.9, 106.5);
-        scene.add(fence);
-      }
+      scene.add(makeEnclosure(trackGeo, trackMat));
 
       // === BIỂN CHỈ DẪN THỰC TẾ (xanh/vàng/đỏ/xanh lá) ĐẶT TRÊN TRỤ INOX ===
       const signPoleMat = trackMat(
@@ -1314,7 +1219,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.68, metalness: 0.14 }),
       );
       const plinthMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 }),
+        new THREE.MeshStandardMaterial({ color: 0x888c89, roughness: 0.78 }),
       );
       const canopyMat = trackMat(
         new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.42, metalness: 0.25 }),
@@ -1379,18 +1284,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       const interactableMeshes: THREE.Object3D[] = [];
       const nightEmissiveMaterials: THREE.MeshStandardMaterial[] = [];
+      const fallbackModels = new Map<string, THREE.Group>();
       const selectionRings = new Map<string, THREE.Mesh>();
-      const contactShadowTex = trackTex(createContactShadowTexture(maxAniso));
-      const contactShadowMat = trackMat(
-        new THREE.MeshBasicMaterial({
-          map: contactShadowTex,
-          transparent: true,
-          opacity: 0.72,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-        }),
-      );
       const emergencySignTex = trackTex(createEmergencySignTexture(maxAniso));
       const emergencySignMat = trackMat(
         new THREE.MeshStandardMaterial({
@@ -1404,36 +1299,25 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       nightEmissiveMaterials.push(emergencySignMat);
 
       // ================================================================
-      // 2B. REALISTIC PARKING FACILITIES (PKK, PKC1, PKC2 motorbike sheds; PKO multi-storey car park)
+      // 2B. REALISTIC PARKING FACILITIES (PKK, PKC1, PKC2 motorbike sheds; PKO open-sided sheds)
       //     Thay cho các "hộp mở mái" trước đây: mái tôn xanh khung thép, biển P, vạch kẻ ô đỗ,
       //     xe máy/ô tô thật, tường chắn thấp — dựa trên nghiên cứu 05-parking-circulation.
       // ================================================================
       const createParkingLot = (block: HospitalBlock) => {
         const group = new THREE.Group();
-        group.position.set(block.x, 0.25, block.z);
+        group.position.set(block.x, 0.12, block.z);
+        group.rotation.y = -THREE.MathUtils.degToRad(block.angleDeg ?? 0);
         group.userData.blockId = block.id;
 
-        const plinthParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x8a8579, roughness: 0.92 }));
-        const deckParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x9d988d, roughness: 0.9 }));
+        const deckParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x858887, roughness: 0.9 }));
         const steelParkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x4e5962, roughness: 0.48, metalness: 0.55 }));
-        const roofBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2f5e86, roughness: 0.5, metalness: 0.36 }));
-        const roofBlueEdgeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x224763, roughness: 0.58, metalness: 0.3 }));
+        const roofBlueMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x526560, roughness: 0.5, metalness: 0.36 }));
+        const roofBlueEdgeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x374a44, roughness: 0.58, metalness: 0.3 }));
         const parapetCreamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe7e0cf, roughness: 0.88 }));
         const tyreMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1f2428, roughness: 0.9 }));
         const bikeBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.25 }));
         const bikeDarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x2a2f35, roughness: 0.7 }));
         const bikePlateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe9e4d4, roughness: 0.6 }));
-        const carBodyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0.34 }));
-        const carGlassMat = trackMat(new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.14, metalness: 0.5, clearcoat: 0.8 }));
-
-        const plinth = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(block.w + 0.8, 0.55, block.d + 0.8)),
-          plinthParkMat,
-        );
-        plinth.position.y = 0.275;
-        plinth.receiveShadow = true;
-        group.add(plinth);
-
         const hashString = (s: string): number => {
           let h = 0x811c9dc5;
           for (let i = 0; i < s.length; i++) {
@@ -1463,143 +1347,20 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         selectionRings.set(block.id, selRing);
 
         if (block.id === 'PKO') {
-          // --- Nhà để xe ô tô nhiều tầng (3 sàn theo sơ đồ, chưa khảo sát thực địa) ---
-          const levelYs = [0.62, 3.9, 7.16];
-          levelYs.forEach((ly, li) => {
-            const slab = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(block.w - 0.5, 0.3, block.d - 0.5)),
-              deckParkMat,
-            );
-            slab.position.y = ly;
-            slab.receiveShadow = true;
-            slab.castShadow = !isSoftwareGl && li === 0;
-            slab.userData.blockId = block.id;
-            group.add(slab);
-            interactableMeshes.push(slab);
-          });
-
-          // Cột bê tông lưới đều + tường lan can thấp các tầng + tường hậu kín
-          const colGeo = trackGeo(new THREE.BoxGeometry(0.55, 7.3, 0.55));
-          for (let ix = 0; ix < 5; ix++) {
-            const px = -block.w / 2 + 1.2 + (ix / 4) * (block.w - 2.4);
-            for (const pz of [-block.d / 2 + 1.1, 0, block.d / 2 - 1.1]) {
-              const col = new THREE.Mesh(colGeo, parapetCreamMat);
-              col.position.set(px, 4.0, pz);
-              col.castShadow = !isSoftwareGl;
-              group.add(col);
-            }
-          }
-          for (let li = 0; li < levelYs.length; li++) {
-            const py = levelYs[li] + 0.62;
-            const backWall = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(block.w - 0.3, 1.15, 0.2)),
-              parapetCreamMat,
-            );
-            backWall.position.set(0, py, -block.d / 2 + 0.35);
-            group.add(backWall);
-            for (const sx of [-1, 1]) {
-              const side = new THREE.Mesh(
-                trackGeo(new THREE.BoxGeometry(0.18, 1.05, block.d - 1.2)),
-                parapetCreamMat,
-              );
-              side.position.set(sx * (block.w / 2 - 0.42), py, 0);
-              group.add(side);
-              const frontCorner = new THREE.Mesh(
-                trackGeo(new THREE.BoxGeometry(6.2, 1.05, 0.18)),
-                parapetCreamMat,
-              );
-              frontCorner.position.set(sx * (block.w / 2 - 3.4), py, block.d / 2 - 0.42);
-              group.add(frontCorner);
-            }
-          }
-          const roof = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(block.w + 0.9, 0.14, block.d + 0.9)),
-            roofBlueMat,
+          // fieldParking builds the two open rows. Keep the entire bay selectable.
+          const hit = new THREE.Mesh(
+            trackGeo(new THREE.BoxGeometry(block.w, 3.25, block.d)),
+            trackMat(new THREE.MeshBasicMaterial({ visible: false })),
           );
-          roof.position.y = 7.95;
-          roof.castShadow = !isSoftwareGl;
-          roof.userData.blockId = block.id;
-          group.add(roof);
-          interactableMeshes.push(roof);
-          for (let r = 0; r < 9; r++) {
-            const rib = new THREE.Mesh(
-              trackGeo(new THREE.BoxGeometry(0.1, 0.05, block.d + 0.9)),
-              roofBlueEdgeMat,
-            );
-            rib.position.set(-block.w / 2 + 0.3 + (r / 8) * (block.w - 0.6), 8.04, 0);
-            group.add(rib);
-          }
-          const frontBeam = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(block.w + 1.0, 0.36, 0.18)),
-            roofBlueEdgeMat,
-          );
-          frontBeam.position.set(0, 7.86, block.d / 2 + 0.42);
-          group.add(frontBeam);
-
-          // Dốc dẫn xe lên tầng (ramp) ở gian phía Đông
-          const ramp = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.4, 0.28, 14.2)), deckParkMat);
-          ramp.position.set(block.w / 2 - 3.2, 2.0, 0.4);
-          ramp.rotation.x = -0.225;
-          group.add(ramp);
-
-          // Xe ô tô đỗ trên 3 sàn (InstancedMesh: thân + cabin, mỗi màu một biến thể)
-          const carPalette = [0xe8e8e4, 0x2f3438, 0xa9afb5, 0x203b5a, 0x7a2b2b, 0x284b46, 0xd8b25a, 0x5b6670];
-          const slots: Array<{ x: number; y: number; z: number }> = [];
-          for (let li = 0; li < levelYs.length; li++) {
-            const y = levelYs[li] + 0.3 + 0.42;
-            for (const z of [-block.d / 2 + 3.4, block.d / 2 - 3.4]) {
-              for (let ix = 0; ix < 9; ix++) {
-                const x = -block.w / 2 + 4.2 + ix * 3.65;
-                slots.push({ x, y, z });
-              }
-            }
-          }
-          const carSeed = hashString('PKO-cars');
-          const carSlots = slots.filter((_, i) => pseudo(carSeed, i) < 0.58);
-          const carBodies = new THREE.InstancedMesh(
-            trackGeo(new THREE.BoxGeometry(1.82, 0.78, 4.05)),
-            carBodyMat,
-            carSlots.length,
-          );
-          const carCabins = new THREE.InstancedMesh(
-            trackGeo(new THREE.BoxGeometry(1.56, 0.58, 2.05)),
-            carGlassMat,
-            carSlots.length,
-          );
-          carSlots.forEach((slot, i) => {
-            _dummyObj.position.set(slot.x, slot.y, slot.z);
-            _dummyObj.rotation.set(0, 0, 0);
-            _dummyObj.scale.set(1, 1, 1);
-            _dummyObj.updateMatrix();
-            carBodies.setMatrixAt(i, _dummyObj.matrix);
-            carBodies.setColorAt(i, _tempColor.setHex(carPalette[Math.floor(pseudo(carSeed + 7, i) * carPalette.length)]));
-            _dummyObj.position.set(slot.x, slot.y + 0.62, slot.z - 0.18);
-            _dummyObj.updateMatrix();
-            carCabins.setMatrixAt(i, _dummyObj.matrix);
-          });
-          carBodies.instanceMatrix.needsUpdate = true;
-          if (carBodies.instanceColor) carBodies.instanceColor.needsUpdate = true;
-          carCabins.instanceMatrix.needsUpdate = true;
-          carBodies.castShadow = !isSoftwareGl;
-          carBodies.userData.blockId = block.id;
-          group.add(carBodies, carCabins);
-          interactableMeshes.push(carBodies);
-
-          // Biển "P – GỬI XE Ô TÔ" gắn trên dầm mái phía trước, quay ra trục nội viện
-          const pkoSignTex = trackTex(createParkingSignTexture('GỬI XE Ô TÔ', 'car', maxAniso));
-          const pkoSignMat = trackMat(
-            new THREE.MeshBasicMaterial({ map: pkoSignTex, transparent: true, side: THREE.DoubleSide }),
-          );
-          const pkoSign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.5, 2.45)), pkoSignMat);
-          pkoSign.position.set(0, 8.78, block.d / 2 + 0.5);
-          group.add(pkoSign);
-          const pkoSignBack = new THREE.Mesh(
-            trackGeo(new THREE.BoxGeometry(10.9, 2.8, 0.12)),
-            trackMat(new THREE.MeshStandardMaterial({ color: 0x1c5a9c, roughness: 0.55 })),
-          );
-          pkoSignBack.position.set(0, 8.78, block.d / 2 + 0.42);
-          group.add(pkoSignBack);
-
+          hit.position.y = 1.63;
+          hit.userData.blockId = block.id;
+          group.add(hit);
+          interactableMeshes.push(hit);
+          const map = trackTex(createParkingSignTexture('GỬI XE Ô TÔ', 'car', maxAniso));
+          const sign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.7, 1.08)),
+            trackMat(new THREE.MeshBasicMaterial({ map, transparent: true })));
+          sign.position.set(0, 3.32, 8.24);
+          group.add(sign);
           scene.add(group);
           return;
         }
@@ -1608,27 +1369,28 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         const longAxisX = block.w >= block.d;
         const length = longAxisX ? block.w : block.d;
         const depth = longAxisX ? block.d : block.w;
-        const deckTopLocal = 0.7;
+        const openSide = block.id === 'PKC2' ? -1 : 1;
+        const deckTopLocal = 0.05;
 
         const deck = new THREE.Mesh(
           trackGeo(new THREE.BoxGeometry(block.w - 0.45, 0.16, block.d - 0.45)),
           deckParkMat,
         );
-        deck.position.y = 0.62;
+        deck.position.y = deckTopLocal - 0.08;
         deck.receiveShadow = true;
         deck.userData.blockId = block.id;
         group.add(deck);
         interactableMeshes.push(deck);
 
         // Mái tôn xanh hơi dốc + dầm viền + khung thép
-        const roofY = 3.98;
+        const roofY = deckTopLocal + 3.28;
         const roof = new THREE.Mesh(
           trackGeo(new THREE.BoxGeometry(block.w + 0.85, 0.13, block.d + 0.95)),
           roofBlueMat,
         );
         roof.position.y = roofY;
         if (longAxisX) roof.rotation.x = block.id === 'PKK' ? -0.055 : 0.05;
-        else roof.rotation.z = 0.065;
+        else roof.rotation.z = openSide * 0.065;
         roof.castShadow = !isSoftwareGl;
         roof.userData.blockId = block.id;
         group.add(roof);
@@ -1641,7 +1403,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           roofBlueEdgeMat,
         );
         if (longAxisX) roofEdge.position.set(0, roofY - 0.1, block.d / 2 + 0.47);
-        else roofEdge.position.set(block.w / 2 + 0.47, roofY - 0.1, 0);
+        else roofEdge.position.set(openSide * (block.w / 2 + 0.47), roofY + block.w * 0.0325 - 0.1, 0);
         group.add(roofEdge);
 
         // Gân tôn trên mái
@@ -1655,6 +1417,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           );
           if (longAxisX) rib.position.set(-block.w / 2 + 0.3 + (r / (ribCount - 1)) * (block.w - 0.6), roofY + 0.09, 0);
           else rib.position.set(0, roofY + 0.09, -block.d / 2 + 0.3 + (r / (ribCount - 1)) * (block.d - 0.6));
+          rib.rotation.copy(roof.rotation);
           group.add(rib);
         }
 
@@ -1666,7 +1429,12 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           for (const side of [-1, 1]) {
             const col = new THREE.Mesh(colGeo, steelParkMat);
             if (longAxisX) col.position.set(pos, deckTopLocal + 1.62, side * (depth / 2 - 0.42));
-            else col.position.set(side * (depth / 2 - 0.42), deckTopLocal + 1.62, pos);
+            else {
+              const x = side * (depth / 2 - 0.42);
+              const height = roofY - deckTopLocal + x * Math.tan(roof.rotation.z);
+              col.scale.y = height / 3.35;
+              col.position.set(x, deckTopLocal + height / 2, pos);
+            }
             col.castShadow = !isSoftwareGl;
             group.add(col);
           }
@@ -1680,7 +1448,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           parapetCreamMat,
         );
         if (longAxisX) backWall.position.set(0, deckTopLocal + 0.68, -block.d / 2 + 0.42);
-        else backWall.position.set(-block.w / 2 + 0.42, deckTopLocal + 0.68, 0);
+        else backWall.position.set(-openSide * (block.w / 2 - 0.42), deckTopLocal + 0.68, 0);
         group.add(backWall);
 
         // Vạch kẻ ô đỗ xe máy (InstancedMesh) — theo đúng chiều dài bãi, không chia theo chiều rộng
@@ -1758,7 +1526,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
             place(bikePlates, i, slot, 0, deckTopLocal + 0.58, -0.7);
           });
           for (const inst of [bikeBodies, bikeSeats, bikeFronts, bikeWheels, bikePlates]) {
-            inst.instanceMatrix.needsUpdate = true;
+            inst.castShadow = !isSoftwareGl;
+        inst.instanceMatrix.needsUpdate = true;
             if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
             inst.castShadow = !isSoftwareGl && inst === bikeBodies;
             group.add(inst);
@@ -1775,8 +1544,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           laneWhiteMat,
         );
         entryBar.rotation.x = -Math.PI / 2;
-        if (longAxisX) entryBar.position.set(-block.w / 2 + 5.2, 0.72, block.d / 2 - 0.2);
-        else entryBar.position.set(block.w / 2 - 0.2, 0.72, block.d / 2 - 5.5);
+        if (longAxisX) entryBar.position.set(-block.w / 2 + 5.2, deckTopLocal + 0.02, block.d / 2 - 0.2);
+        else entryBar.position.set(openSide * (block.w / 2 - 0.2), deckTopLocal + 0.02, block.d / 2 - 5.5);
         group.add(entryBar);
 
         // Biển xanh "P" + nhãn gửi xe (xe máy khách / cán bộ) gắn trên diềm mái phía trước
@@ -1794,8 +1563,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         );
         if (longAxisX) parkSign.position.set(-block.w * 0.18, roofY + 1.15, block.d / 2 + 0.5);
         else {
-          parkSign.rotation.y = -Math.PI / 2;
-          parkSign.position.set(-(block.w / 2 + 0.5), roofY + 1.05, block.d / 2 - 8.5);
+          parkSign.rotation.y = openSide * Math.PI / 2;
+          parkSign.position.set(openSide * (block.w / 2 + 0.5), roofY + 1.05, block.d / 2 - 8.5);
         }
         group.add(parkSign);
 
@@ -1804,7 +1573,8 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       const buildHospitalBlock = (block: HospitalBlock, blockIdx: number) => {
         const group = new THREE.Group();
-        group.position.set(block.x, 0.25, block.z);
+        group.position.set(block.x, 0.12, block.z);
+        group.rotation.y = -THREE.MathUtils.degToRad(block.angleDeg ?? 0);
         group.userData.blockId = block.id;
 
         const floorH =
@@ -1816,25 +1586,22 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           return;
         }
 
-        // 0. Soft Ambient Occlusion Contact Shadow grounding apron
-        const aoPlane = new THREE.Mesh(
-          trackGeo(new THREE.PlaneGeometry(block.w + 6.0, block.d + 6.0)),
-          contactShadowMat,
-        );
-        aoPlane.rotation.x = -Math.PI / 2;
-        aoPlane.position.y = 0.03;
-        group.add(aoPlane);
-
-        // 1. Stepped architectural granite plinth base
+        // Flush base for procedural buildings only.
         const plinth = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(block.w + 0.8, 0.55, block.d + 0.8)),
+          trackGeo(new THREE.BoxGeometry(block.w, 0.55, block.d)),
           plinthMat,
         );
         plinth.position.y = 0.275;
         plinth.receiveShadow = true;
         group.add(plinth);
 
-        if (block.roofType === 'shed' && block.floors === 1) {
+        const exterior = buildFieldExterior(block, floorH, trackGeo, trackMat, trackTex);
+        if (exterior) {
+          exterior.root.add(plinth);
+          group.add(exterior.root);
+          fallbackModels.set(block.id, exterior.root);
+          interactableMeshes.push(exterior.mesh);
+        } else if (block.roofType === 'shed' && block.floors === 1) {
           // Open-roof parking lot bay (PKK, PKC1, PKC2) — roof removed so parking stalls & steel frame read cleanly
           const bayDeckMat = trackMat(
             new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.86 }),
@@ -2385,76 +2152,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       });
 
       // ================================================================
-      // 4. ELEVATED SKYBRIDGES ("ĐƯỜNG CẦU" — PHYSICAL REFLECTIVE GLASS CORRIDORS)
+      // 4. Covered ground-level walkways and elevated bridges
       // ================================================================
-      const bridgeWallMat = trackMat(
-        new THREE.MeshPhysicalMaterial({
-          color: 0xd9effc,
-          roughness: 0.14,
-          metalness: 0.12,
-          clearcoat: 0.85,
-          clearcoatRoughness: 0.12,
-          emissive: new THREE.Color(0x93c5fd),
-          emissiveIntensity: 0,
-        }),
-      );
-      const bridgeDeckMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 }),
-      );
-      const bridgeColMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 }),
-      );
+      scene.add(buildGroundCorridors(trackGeo, trackMat));
 
-      for (const br of SKYBRIDGES) {
-        const dx = br.to.x - br.from.x;
-        const dz = br.to.z - br.from.z;
-        const length = Math.hypot(dx, dz);
-        const angle = Math.atan2(dx, dz);
-
-        const bg = new THREE.Group();
-        bg.position.set((br.from.x + br.to.x) / 2, 0.25, (br.from.z + br.to.z) / 2);
-        bg.rotation.y = angle;
-
-        // Elevated deck & glass corridor body (y = 5.4m -> vehicles drive freely underneath!)
-        const floorSlab = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(br.width, 0.45, length + 0.8)),
-          bridgeDeckMat,
-        );
-        floorSlab.position.y = br.elevationY;
-        floorSlab.castShadow = !isSoftwareGl;
-        bg.add(floorSlab);
-
-        const glassCorridor = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(br.width - 0.35, 2.6, length + 0.5)),
-          bridgeWallMat,
-        );
-        glassCorridor.position.y = br.elevationY + 1.5;
-        bg.add(glassCorridor);
-
-        const roofCap = new THREE.Mesh(
-          trackGeo(new THREE.BoxGeometry(br.width + 0.4, 0.38, length + 1.0)),
-          bridgeDeckMat,
-        );
-        roofCap.position.y = br.elevationY + 2.95;
-        bg.add(roofCap);
-
-        // Support columns spaced outside road centers
-        const colOffsets = length > 26 ? [-length * 0.34, length * 0.34] : [0];
-        for (const cz of colOffsets) {
-          for (const cx of [-br.width * 0.38, br.width * 0.38]) {
-            const col = new THREE.Mesh(
-              trackGeo(new THREE.CylinderGeometry(0.24, 0.28, br.elevationY, 8)),
-              bridgeColMat,
-            );
-            col.position.set(cx, br.elevationY / 2, cz);
-            bg.add(col);
-          }
-        }
-
-        scene.add(bg);
-      }
-
-      // ================================================================
       // 5. REAL OPENSTREETMAP SURROUNDING CITY (120 REAL BUILDINGS + 69 REAL ROADS!)
       // ================================================================
       const osmRoadMat = trackMat(
@@ -2538,7 +2239,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         [-112, 114.5], [-86, 114.5], [-60, 114.5], [-34, 114.5], [-16, 114.5],
         [8, 114.5], [34, 114.5], [60, 114.5], [90, 114.5], [112, 114.5],
         [-78, 145], [-40, 145], [0, 145], [40, 145], [82, 145],
-        [-34, 80], [24, 80], [-34, 31], [32, 31], [-5, 31], [-34, -11], [26, -11],
+        [-39, 76], [20, 76], [-30.7, 34], [29.4, 36], [-16, 24], [-32, -7.9], [26, -11],
       ];
       const poleGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.17, 7.2, 6));
       const bulbGeo = trackGeo(new THREE.SphereGeometry(0.36, 8, 6));
@@ -2560,59 +2261,20 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       lampBulbInst.computeBoundingSphere();
       scene.add(lampPoleInst, lampBulbInst);
 
-      // Instanced parked cars across parking bays (single draw call per part + per-instance color!)
-      const carPalette = [0xf8fafc, 0x334155, 0x94a3b8, 0x1e3a5f, 0x7f1d1d, 0x0f766e, 0xd97706];
-      const carBodyGeo = trackGeo(new THREE.BoxGeometry(1.88, 0.95, 4.15));
-      const carTopGeo = trackGeo(new THREE.BoxGeometry(1.56, 0.65, 2.15));
-      const carBodyInstMat = trackMat(
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.32 }),
-      );
-      const carGlassInstMat = trackMat(
-        new THREE.MeshPhysicalMaterial({
-          color: 0x1e293b,
-          roughness: 0.14,
-          metalness: 0.45,
-          clearcoat: 0.8,
-        }),
-      );
-      // Xe chờ đón/trả khách đúng chỗ: sát lề trục Đông trước bãi ô tô PKO (không đỗ trước Phòng Bảo vệ,
-      // Nhà thuốc hay trong lòng Nhà A2/A1 như trước đây). Xe trong bãi PKO do createParkingLot dựng.
-      const parkedSpots: [number, number, number][] = [
-        [33, -56.4, 0],
-        [37.5, -56.4, 0],
-        [60.5, -56.4, 0],
-      ];
-      const carBodiesInst = new THREE.InstancedMesh(carBodyGeo, carBodyInstMat, parkedSpots.length);
-      const carCabinsInst = new THREE.InstancedMesh(carTopGeo, carGlassInstMat, parkedSpots.length);
-      parkedSpots.forEach(([cx, cz, rot], i) => {
-        _dummyObj.position.set(cx, 0.82, cz);
-        _dummyObj.rotation.set(0, rot, 0);
-        _dummyObj.scale.set(1, 1, 1);
-        _dummyObj.updateMatrix();
-        carBodiesInst.setMatrixAt(i, _dummyObj.matrix);
-        carBodiesInst.setColorAt(i, _tempColor.setHex(carPalette[i % carPalette.length]));
-
-        _dummyObj.position.set(cx - Math.sin(rot) * 0.2, 1.52, cz - Math.cos(rot) * 0.2);
-        _dummyObj.updateMatrix();
-        carCabinsInst.setMatrixAt(i, _dummyObj.matrix);
-      });
-      carBodiesInst.instanceMatrix.needsUpdate = true;
-      if (carBodiesInst.instanceColor) carBodiesInst.instanceColor.needsUpdate = true;
-      carCabinsInst.instanceMatrix.needsUpdate = true;
-      carBodiesInst.computeBoundingSphere();
-      carCabinsInst.computeBoundingSphere();
-      scene.add(carBodiesInst, carCabinsInst);
-
+      const emergencyBay = new THREE.Group();
+      emergencyBay.name = 'Vịnh B4';
+      emergencyBay.position.z = HOSPITAL_BLOCKS.find(block => block.id === 'B4')!.z - 55;
+      scene.add(emergencyBay);
       // Xe cứu thương đỗ tại vịnh cấp cứu phía Đông Nhà B4 (x ≈ -38,6; z 53,5 & 57,2) — KHÔNG đỗ trong lòng A2.
       const parkedAmb1 = createAmbulanceMesh();
       parkedAmb1.position.set(-38.6, 0.25, 53.4);
       parkedAmb1.rotation.y = -Math.PI / 2;
-      scene.add(parkedAmb1);
+      emergencyBay.add(parkedAmb1);
 
       const parkedAmb2 = createAmbulanceMesh();
       parkedAmb2.position.set(-38.6, 0.25, 57.3);
       parkedAmb2.rotation.y = -Math.PI / 2;
-      scene.add(parkedAmb2);
+      emergencyBay.add(parkedAmb2);
 
       // === VỊNH CẤP CỨU TRƯỚC SẢNH ĐÔNG NHÀ B4 ===
       // Sàn bê tông sơn vạch đỏ, mái che đúc hẫng từ tường Đông B4 (không cản trục nội viện x≈-34).
@@ -2621,12 +2283,12 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const bayFloor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.4, 0.1, 11.4)), bayConcreteMat);
       bayFloor.position.set(-39.3, 0.24, 55.5);
       bayFloor.receiveShadow = true;
-      scene.add(bayFloor);
+      emergencyBay.add(bayFloor);
       for (const zz of [50.2, 60.8]) {
         const redLine = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.0, 0.3)), bayRedMat);
         redLine.rotation.x = -Math.PI / 2;
         redLine.position.set(-39.3, 0.3, zz);
-        scene.add(redLine);
+        emergencyBay.add(redLine);
       }
       // Chữ "CẤP CỨU" sơn trên mặt vịnh (dùng lại createRoadMarkingTexture)
       const bayTextTex = trackTex(createRoadMarkingTexture('CẤP CỨU', '#c62828', maxAniso, '#ffffff'));
@@ -2636,16 +2298,16 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const bayText = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.2, 1.5)), bayTextMat);
       bayText.rotation.x = -Math.PI / 2;
       bayText.position.set(-39.3, 0.305, 50.9);
-      scene.add(bayText);
+      emergencyBay.add(bayText);
 
       const canopyCreamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf0e9d8, roughness: 0.82 }));
       const canopyDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.8, 0.26, 12.0)), canopyCreamMat);
       canopyDeck.position.set(-39.1, 4.62, 55.5);
       canopyDeck.castShadow = !isSoftwareGl;
-      scene.add(canopyDeck);
+      emergencyBay.add(canopyDeck);
       const canopyRedFascia = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.2, 0.72, 12.1)), bayRedMat);
       canopyRedFascia.position.set(-36.25, 4.48, 55.5);
-      scene.add(canopyRedFascia);
+      emergencyBay.add(canopyRedFascia);
       const emergencyCanopyTex = trackTex(
         createCanopySignTexture('CẤP CỨU 24/7', '#c62828', '#ffffff', maxAniso),
       );
@@ -2658,20 +2320,81 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       );
       emergencyCanopySign.rotation.y = Math.PI / 2;
       emergencyCanopySign.position.set(-36.1, 4.52, 55.5);
-      scene.add(emergencyCanopySign);
+      emergencyBay.add(emergencyCanopySign);
       // Hai thanh chống nghiêng kiểu console từ tường B4 đỡ mép mái
       const bracketMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5b646a, roughness: 0.45, metalness: 0.55 }));
       for (const zz of [51.2, 59.8]) {
         const bracket = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 0.16, 5.6)), bracketMat);
         bracket.position.set(-39.2, 4.4, zz);
         bracket.rotation.z = 0.0;
-        scene.add(bracket);
+        emergencyBay.add(bracket);
       }
 
       // ================================================================
       // 6. ULTRA-DETAILED LUSH MULTI-LEAF 3D TREES, ROYAL PALMS & FLOWERING HEDGES
       // ================================================================
+      // Approximate landmarks from the December walkthroughs, in scene units.
+      const detailGeo = trackGeo(new THREE.BoxGeometry());
+      const detailMats = new Map<number, THREE.MeshStandardMaterial>();
+      const detail = (x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
+        let mat = detailMats.get(color);
+        if (!mat) {
+          mat = trackMat(new THREE.MeshStandardMaterial({ color, roughness: 0.78 }));
+          detailMats.set(color, mat);
+        }
+        const part = new THREE.Mesh(detailGeo, mat);
+        part.position.set(x, y, z);
+        part.scale.set(w, h, d);
+        part.castShadow = !isSoftwareGl;
+        part.receiveShadow = true;
+        scene.add(part);
+        return part;
+      };
+      const fieldSign = (label: string, x: number, y: number, z: number, w: number, bg = '#16554b') => {
+        const map = trackTex(createCanopySignTexture(label, bg, '#fffdeb', maxAniso));
+        const sign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w, 1.15)),
+          trackMat(new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide })));
+        sign.position.set(x, y, z);
+        scene.add(sign);
+      };
+      fieldSign('ĐỂ XE', -46.98, 3.04, -57.14, 3.6);
+
+      // B6 courtyard between the two north-south walkways.
+      detail(4, 0.24, -6.6, 12, 0.24, 8, 0x54804b);
+      detail(-13, 0.24, -6.6, 11, 0.24, 8, 0x54804b);
+      for (const x of [21, 26.8]) {
+        detail(x, 1.65, 24, 5, 2.9, 3, 0xe4d5b3);
+        detail(x, 1.85, 25.53, 4, 1.2, 0.1, 0x37474a);
+        detail(x, 3.15, 24.35, 5.4, 0.18, 4, 0x326753);
+
+      }
+      // 155307 03:02–03:08, on the pharmacy end of the motorcycle shelter.
+      detail(25.1, 1.65, 94.6, 2.18, 2.9, 2.23, 0x177482);
+      detail(25.1, 1.38, 93.44, 1.95, 2.28, 0.11, 0x90b6b6);
+      detail(25.1, 0.95, 93.27, 1.09, 1.55, 0.45, 0xa1a7a5);
+      detail(25.1, 1.38, 93.03, 0.7, 0.46, 0.06, 0x28363e);
+      detail(25.1, 1.06, 92.98, 0.82, 0.07, 0.21, 0x585e5d);
+      detail(25.1, 3.14, 94.33, 2.5, 0.16, 2.89, 0x16888e);
+
+
+      // Inward-facing glass doors at the ends of the cross-corridor (V2 03:15).
+      for (const [x,z,dir] of [[11.39,0.3,-1],[-21.12,2.05,1]]) {
+        detail(x, 1.91, z, 0.47, 3.4, 4.29, 0x384749);
+        for (let i = -2; i <= 2; i++) detail(x + dir * 0.26, 1.94, z+i*0.99, 0.08, 3.35, 0.08, 0x827e70);
+        detail(x+dir*0.28, 2.98, z, 0.08, 0.1, 4, 0x837e71);
+      }
+
+      // These landmarks are visual references, not clinical destinations.
+      for (const { id, x, z, w, d } of fieldLandmarks) {
+        const exterior = buildFieldExterior({ id, w, d, floors: 2 }, 3.7, trackGeo, trackMat, trackTex)!;
+        exterior.root.position.set(x, -0.28, z);
+        exterior.root.rotation.y = id === 'B18' ? 0.058 : -0.005;
+        fallbackModels.set(id, exterior.root);
+        scene.add(exterior.root);
+      }
+
       const greeneryGroup = new THREE.Group();
+      scene.add(buildFieldParking(trackGeo, trackMat, greeneryGroup));
 
       // Lush 12-frond Royal Palm avenue along Đường Cù Chính Lan frontage & median islands
       for (let tx = -104; tx <= 104; tx += 12) {
@@ -2695,35 +2418,37 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         broadleafSpecs.push([tx, 0.08, -112.5, 1.08, 'green']);
       }
       // Internal courtyards, gardens, Hòn non bộ & surrounding sidewalks (with subtle ornamental Bằng lăng / Phượng accents!)
-      const courtyardTrees: [number, number, number, 'green' | 'violet' | 'flame'][] = [
-        [27, 63, 1.05, 'green'], [34, 60, 1.18, 'violet'], [40, 64, 0.98, 'green'], [32, 68, 0.92, 'green'],
-        [-16, 15, 1.04, 'green'], [6, 15, 1.08, 'flame'], [-15, 7, 0.96, 'green'], [7, 7, 1.0, 'green'],
-        [-28, 92, 1.02, 'violet'], [22, 92, 1.02, 'green'], [-18, 92, 0.88, 'green'], [10, 92, 0.9, 'green'],
-        [-128, 134, 1.15, 'green'], [-116, 148, 1.08, 'green'], [-52, 149, 1.12, 'green'], [14, 149, 1.14, 'violet'], [68, 149, 1.1, 'green'],
-        [136, 42, 1.08, 'green'], [152, 22, 1.1, 'green'], [156, 6, 1.02, 'green'], [146, -24, 1.08, 'green'],
-        [-94, -55, 1.06, 'green'], [-94, -28, 1.0, 'green'], [-68, -76, 1.04, 'green'], [74, -85, 1.05, 'green'],
-        [-32, -32, 0.94, 'green'], [26, -32, 0.96, 'green'], [-32, -62, 0.92, 'green'], [26, -62, 0.95, 'violet'],
-        [-78, 86, 1.02, 'flame'], [52, 88, 0.96, 'green'],
-      ];
       for (const [tx, tz, sc, kind] of courtyardTrees) {
         broadleafSpecs.push([tx, 0.16, tz, sc, kind]);
       }
 
+      const groundTexture = trackTex(makeCampusGround(broadleafSpecs, maxAniso, isSoftwareGl));
+      let bareGroundTexture: THREE.Texture | undefined;
+      const ground = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(216, 216)),
+        trackMat(new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.94, alphaTest: 0.5 })),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(3, 0.12, 0);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
       const treeCount = broadleafSpecs.length;
       // Sculpted organic leaf-cluster geometry (subdivided & slightly organic-faceted for rich light play!)
-      const leafClusterGeo = trackGeo(new THREE.IcosahedronGeometry(1.18, 1));
+      const leafClusterGeo = trackGeo(new THREE.IcosahedronGeometry(1.18, 2));
       const posAttrLeaf = leafClusterGeo.getAttribute('position') as THREE.BufferAttribute;
       for (let vi = 0; vi < posAttrLeaf.count; vi++) {
         const vx = posAttrLeaf.getX(vi);
         const vy = posAttrLeaf.getY(vi);
         const vz = posAttrLeaf.getZ(vi);
-        const bump = 1 + 0.17 * Math.sin(vx * 3.1 + vy * 2.4) * Math.cos(vz * 2.9);
+        const bump = 1 + 0.14 * Math.sin(vx * 3.1 + vy * 2.4) * Math.cos(vz * 2.9)
+          + 0.12 * Math.sin(vx * 15 - vz * 9 + vy * 17);
         posAttrLeaf.setXYZ(vi, vx * bump, vy * bump * 0.86, vz * bump);
       }
       leafClusterGeo.computeVertexNormals();
 
-      const instTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.22, 0.42, 2.8, 8));
-      const instBranchGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.17, 1.9, 6));
+      const instTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.13, 0.216, 2.8, 10));
+      const instBranchGeo = trackGeo(new THREE.CylinderGeometry(0.045, 0.1, 1.9, 7));
       const instBarkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c402c, roughness: 0.94 }));
       const instShadeLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }));
       const instMidLeafMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.74 }));
@@ -2771,15 +2496,15 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         shadeCanopyInst.setMatrixAt(idx, _dummyObj.matrix);
         shadeCanopyInst.setColorAt(
           idx,
-          _tempColor.setHex(0x14532d).offsetHSL(hueShift, 0.03, 0.02),
+          _tempColor.setHex(0x284429).offsetHSL(hueShift, 0.03, 0.02),
         );
 
         // 4 rich mid-canopy overlapping leaf lobes surrounding the crown
         const midBaseHex =
-          kind === 'violet' ? 0x227947 : kind === 'flame' ? 0x1e8244 : 0x15803d;
+          kind === 'violet' ? 0x396f47 : kind === 'flame' ? 0x437943 : 0x274734;
         for (let m = 0; m < 4; m++) {
           const a = yaw + (m * Math.PI) / 2 + 0.3;
-          const r = 1.22 * sc;
+          const r = (1.12 + 0.19 * Math.sin(yaw + m * 4)) * sc;
           const my = ty + (3.65 + (m % 2) * 0.42) * sc;
           _dummyObj.position.set(tx + Math.cos(a) * r, my, tz + Math.sin(a) * r);
           _dummyObj.rotation.set(m * 0.7, a, m * 0.4);
@@ -2794,7 +2519,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
         // 4 sunlit upper & outer young-leaf clusters (with occasional Bằng lăng violet / Phượng crimson blossom tips!)
         const sunBaseHex =
-          kind === 'violet' ? 0xa855f7 : kind === 'flame' ? 0xef4444 : 0x22c55e;
+          kind === 'violet' ? 0xa855f7 : kind === 'flame' ? 0xef4444 : 0x477c34;
         for (let u = 0; u < 4; u++) {
           const a = yaw + (u * Math.PI) / 2 + 1.05;
           const r = (u === 0 ? 0.25 : 0.92) * sc;
@@ -2804,7 +2529,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           _dummyObj.scale.set(sc * 0.92, sc * 0.78, sc * 0.92);
           _dummyObj.updateMatrix();
           sunCanopyInst.setMatrixAt(idx * 4 + u, _dummyObj.matrix);
-          const tipHex = kind !== 'green' && u % 2 === 0 ? sunBaseHex : 0x4ade80;
+          const tipHex = kind !== 'green' && u % 2 === 0 ? sunBaseHex : 0x5f864a;
           sunCanopyInst.setColorAt(
             idx * 4 + u,
             _tempColor.setHex(tipHex).offsetHSL(hueShift, 0.04, u === 0 ? 0.04 : 0),
@@ -2813,6 +2538,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       });
 
       for (const inst of [trunksInst, branchesInst, shadeCanopyInst, midCanopyInst, sunCanopyInst]) {
+        inst.castShadow = !isSoftwareGl;
         inst.instanceMatrix.needsUpdate = true;
         if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
         inst.computeBoundingSphere();
@@ -2821,11 +2547,9 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       // Manicured leafy garden shrubs around Hòn non bộ fountain & clinical courtyards
       const shrubSpecs: [number, number, number][] = [
-        [-13.5, 79.5, 0.78], [3.5, 79.5, 0.78], [-5, 71.2, 0.72], [-5, 87.8, 0.72],
-        [-11.5, 73.5, 0.65], [1.5, 73.5, 0.65], [-11.5, 85.5, 0.65], [1.5, 85.5, 0.65],
-        [26, 56, 0.82], [32, 56, 0.82], [38, 56, 0.82], [26, 69, 0.8], [38, 69, 0.8],
-        [-18, 22, 0.75], [8, 22, 0.75], [-18, 2, 0.75], [8, 2, 0.75],
-        [-42, 85, 0.76], [28, 85, 0.76], [42, 85, 0.76],
+        [-23, 67, 0.76], [9, 73, 0.76], [-19, 87, 0.72], [9, 87, 0.72],
+        [26, 69, 0.8], [38, 69, 0.8], [-18, 22, 0.75], [8, 22, 0.75], [-18, -5.2, 0.75],
+        [-57, 91, 0.66], [34.6, 90.2, 0.7], [63.6, 90, 0.72],
       ];
       const shrubInst = new THREE.InstancedMesh(leafClusterGeo, instMidLeafMat, shrubSpecs.length);
       shrubSpecs.forEach(([sx, sz, sc], si) => {
@@ -2834,7 +2558,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         _dummyObj.scale.set(sc * 1.15, sc * 0.68, sc * 1.15);
         _dummyObj.updateMatrix();
         shrubInst.setMatrixAt(si, _dummyObj.matrix);
-        shrubInst.setColorAt(si, _tempColor.setHex(si % 3 === 0 ? 0x16a34a : 0x15803d));
+        shrubInst.setColorAt(si, _tempColor.setHex(si % 3 === 0 ? 0x56763a : 0x375c34));
       });
       shrubInst.instanceMatrix.needsUpdate = true;
       if (shrubInst.instanceColor) shrubInst.instanceColor.needsUpdate = true;
@@ -3103,6 +2827,115 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       let cinemaStartMs = 0;
       let cinemaDurationMs = 12000;
       let disposed = false;
+
+      // Keep the local procedural model available if the bundled GLB cannot load.
+      const base = import.meta.env.BASE_URL + 'models/';
+      const signs = new THREE.TextureLoader();
+      const pave = (file: string, x: number, z: number, w: number, d: number, yaw: number) => {
+        const map = trackTex(signs.load(base + file + '.png', () => { if (!disposed) requestRender(); }));
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(w / 3.5, d / 3.5);
+        map.anisotropy = maxAniso;
+        const apron = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(w,d)),
+          trackMat(new THREE.MeshStandardMaterial({ map, roughness: 0.92 })));
+        apron.rotation.set(-Math.PI/2, 0, yaw);
+        apron.position.set(x, 0.139, z);
+        apron.receiveShadow = true;
+        scene.add(apron);
+      };
+      pave('tex_hex_paver', 91.7, -39.5, 23, 8.5, 0.014);
+      pave('tex_hex_paver', -72.5, -84.3, 11, 5.64, 0);
+      pave('tex_terracotta_walk', -5.2, -39, 4.42, 5.65, 0.027);
+      pave('tex_terracotta_walk', -13, -50.6, 36, 3.25, 0.007);
+      pave('tex_hex_paver', 54, 11.1, 20, 5, 0.018);
+      const signFromFile = (id: string, x: number, y: number, z: number, width: number, height: number) => {
+        const map = trackTex(signs.load(base + 'signs/' + id + '.png', () => {
+          if (!disposed) requestRender();
+        }));
+        map.colorSpace = THREE.SRGBColorSpace;
+        const sign = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(width, height)),
+          trackMat(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false })));
+        sign.position.set(x, y, z);
+        scene.add(sign);
+        return sign;
+      };
+      // Front row signboards face the interior drive; use the project artwork.
+      signFromFile('hienmau', -46, 3.99, 91.07, 7.85, 1.12).rotation.y = Math.PI;
+      signFromFile('pharmacy', 14, 4.02, 91.06, 7.65, 1.27).rotation.y = Math.PI;
+      signFromFile('bao_ve', -23, 4.05, 92.15, 4.96, 1.12).rotation.y = Math.PI;
+      signFromFile('pccc', 94, 5.01, 90.67, 6.94, 1.41).rotation.y = Math.PI;
+      signFromFile('truyen_nhiem', 87.87, 4.15, -72, 5.42, 1.31).rotation.y = -Math.PI/2;
+      signFromFile('medlatec', 44.15, 2.96, 51.46, 3.2, 0.9).rotation.y = -Math.PI / 2;
+      signFromFile('atm_bidv', 25.1, 2.73, 93.31, 2.15, 0.68).rotation.y = Math.PI;
+      signFromFile('coffee', 21, 2.94, 26.46, 5.35, 1.03);
+      signFromFile('tap_hoa', 26.8, 2.94, 26.46, 5.35, 1.03);
+
+      signFromFile('map_board', 6.4, 2.2, 60.45, 3.6, 2.5);
+      for (const x of [5, 7.8]) detail(x, 1.1, 60.29, 0.12, 2, 0.12, 0x545957);
+      signFromFile('led_vietinbank', -19, 3.65, 69, 8.2, 3.8);
+      for (const x of [-21.5, -16.5]) detail(x, 1.15, 68.9, 0.17, 2, 0.17, 0x565b60);
+      void import('three/addons/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => {
+        if (disposed) return;
+        const glb = await new GLTFLoader().loadAsync(base + 'hospital-field.glb');
+        const materialSet = new Set<THREE.Material>();
+        glb.scene.traverse(obj => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+          materials.forEach(mat => materialSet.add(mat));
+          if (disposed) { obj.geometry.dispose(); return; }
+          trackGeo(obj.geometry);
+          if (obj.name === 'Play') {
+            obj.position.y = 0.25;
+            obj.castShadow = !isSoftwareGl;
+            return;
+          }
+          const existing = fallbackModels.get(obj.name);
+          if (!existing) { obj.visible = false; return; }
+          existing.visible = false;
+          obj.castShadow = !isSoftwareGl;
+          obj.receiveShadow = true;
+          const index = interactableMeshes.findIndex(item => item.userData.blockId === obj.name);
+          if (index >= 0) {
+            obj.userData.blockId = obj.name;
+            interactableMeshes[index] = obj;
+          }
+        });
+        if (disposed) { materialSet.forEach(mat => mat.dispose()); return; }
+        materialSet.forEach(trackMat);
+        glb.scene.position.y = 0.12;
+        scene.add(glb.scene);
+        container.dataset.exteriors = glb.scene.children.map(child => child.name).join(',');
+        signFromFile('oxy_tram02', -14, 3.63, -84, 2.86, 1.14);
+        signFromFile('transformer', -0.72, 2, -84.92, 2.12, 0.83);
+        // V2 03:23. The B7 play court looks onto tall, dark-framed glazing.
+        const bayZ = (x: number) => -18.31 - 0.0225 * x;
+        for (const x of [-10.8, -7, -3.2, 0.6, 4.4]) {
+          const z = bayZ(x);
+          detail(x, 3.98, z, 2.6, 6.72, 0.2, 0x41443e).rotation.y = 0.0225;
+          for (const dx of [-1.28, -0.44, 0.44, 1.28])
+            detail(x + dx, 3.98, z + 0.17, 0.085, 6.8, 0.1, 0x513c31);
+          for (const y of [1.9, 3.6, 4, 5.6, 7.29])
+            detail(x, y, z + 0.17, 2.65, 0.085, 0.1, 0x513c31);
+        }
+        detail(-3.2, 7.8, -17.83, 20, 0.82, 0.88, 0x494646).rotation.y = 0.0225;
+        for (const x of [-12.9, 6.5]) detail(x, 4, bayZ(x) + 0.3, 0.54, 7.9, 0.82, 0x494646);
+        const code = document.createElement('canvas');
+        code.width = 192;
+        code.height = 128;
+        const ctx = code.getContext('2d')!;
+        ctx.fillStyle = '#9b2022';
+        ctx.font = 'bold 112px Arial';
+        ctx.fillText('B7', 14, 104);
+        const numberMap = trackTex(new THREE.CanvasTexture(code));
+        numberMap.colorSpace = THREE.SRGBColorSpace;
+        const number = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.15, 0.8)),
+          trackMat(new THREE.MeshBasicMaterial({map: numberMap,transparent: true})));
+        number.position.set(-5.1, 4.45, -18);
+        scene.add(number);
+        signFromFile('b3_led', -5.23, 6.11, 61.24, 10.6, 1.45);
+        requestRender();
+      }).catch(error => console.warn('Dùng mô hình dự phòng cho các khối Blender', error));
       let renderBusy = false;
       let renderDirty = false;
       let lastTickTime = performance.now();
@@ -3159,6 +2992,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
       const onContextLost = (e: Event) => {
         e.preventDefault();
         disposed = true;
+        delete container.dataset.exteriors;
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
         onWebglContextLostRef.current?.();
@@ -3207,6 +3041,32 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           frameId = window.setTimeout(cb, 80);
         }
       }
+
+      // Buttons stay at a readable CSS size and follow the live camera.
+      const labelPins = Array.from(labelsRef.current?.querySelectorAll('button') ?? []).map(button => {
+        const landmark = fieldLandmarks.find(item => item.id === button.dataset.block);
+        if (landmark) return {button, anchor: new THREE.Vector3(landmark.x, landmark.height+1, landmark.z)};
+        const b = HOSPITAL_BLOCKS.find(item => item.id === button.dataset.block)!;
+        const y = ({ B3: 17, B7: 19, B6: 19, B8: 19, A1: 16, B12: 7, B13: 10, B9: 32.7, B5: 25.5, GAS: 7, TB: 6.2 } as Record<string, number>)[b.id]
+          ?? b.floors * 4.35 + 1;
+        return { button, anchor: new THREE.Vector3(b.x, y + 1, b.z) };
+      });
+      const projected = new THREE.Vector3();
+      const positionLabels = () => {
+        const w = container.clientWidth, h = container.clientHeight;
+        const placed: [number, number][] = [];
+        const overhead = camera.position.y - controls.target.y > 29;
+        for (const { button, anchor } of labelPins) {
+          projected.copy(anchor).project(camera);
+          const x = Math.round((1 + projected.x) * w / 2);
+          const y = Math.round((1 - projected.y) * h / 2);
+          button.hidden = !overhead || Math.abs(projected.z) > 1 || x < 32 || x > w - 32 ||
+            y < 78 || y > h - 65 || placed.some(([a,b]) => Math.abs(a-x) < 47 && Math.abs(b-y) < 29);
+          if (button.hidden) continue;
+          placed.push([x,y]);
+          button.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+        }
+      };
 
       const stepFrame = () => {
         if (disposed) return;
@@ -3306,8 +3166,21 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           }
         }
 
+        // Preserve upward sight lines at eye level. Limit orbit by clearance
+        // above the pavement instead of forcing a downward camera pitch.
+        const street = THREE.MathUtils.smoothstep(camera.position.y, 3, 14);
+        const radius = Math.max(0.1, camera.position.distanceTo(controls.target));
+        controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp((0.65-controls.target.y)/radius, -0.8, 0.98));
+        controls.minDistance = 2 + street * 6;
         controls.update();
+        const fov = THREE.MathUtils.lerp(camera.aspect < 0.9 ? 78 : 56, 42, street);
+        if (camera.fov !== fov) {
+          camera.fov = fov;
+          camera.near = 0.16 + street * 0.84;
+          camera.updateProjectionMatrix();
+        }
         renderer.render(scene, camera);
+        positionLabels();
 
         const done = () => {
           renderBusy = false;
@@ -3373,7 +3246,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           // Illuminate warm hospital windows, street lamps, emergency signs & skybridges!
           for (const em of nightEmissiveMaterials) em.emissiveIntensity = 2.05;
           emergencySignMat.emissiveIntensity = 2.5;
-          bridgeWallMat.emissiveIntensity = 0.58;
           lampBulbMat.emissiveIntensity = 3.8;
           nightPointLights.forEach((pl, i) => {
             pl.intensity = i === 2 ? 44 : 34;
@@ -3403,7 +3275,6 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
           for (const em of nightEmissiveMaterials) em.emissiveIntensity = 0.55;
           emergencySignMat.emissiveIntensity = 1.25;
-          bridgeWallMat.emissiveIntensity = 0.18;
           lampBulbMat.emissiveIntensity = 1.65;
           nightPointLights.forEach((pl) => {
             pl.intensity = 10;
@@ -3420,20 +3291,19 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           skyUniforms['rayleigh'].value = 1.55;
           skyUniforms['mieCoefficient'].value = 0.005;
 
-          scene.environmentIntensity = 0.78;
+          scene.environmentIntensity = 0.43;
           fogColorHex = 0xd9e4e6;
           baseFogDensity = 0.00088;
-          sunLight.color.setHex(0xffefd2);
-          sunLight.intensity = 1.85;
+          sunLight.color.setHex(0xfff4df);
+          sunLight.intensity = 2.02;
           sunLight.position.set(-140, 215, 165);
           hemiLight.color.setHex(0xdfeaf0);
-          hemiLight.groundColor.setHex(0x94a58a);
+          hemiLight.groundColor.setHex(0x909a96);
           hemiLight.intensity = 0.62;
-          renderer.toneMappingExposure = 1.0;
+          renderer.toneMappingExposure = 0.85;
 
           for (const em of nightEmissiveMaterials) em.emissiveIntensity = 0;
           emergencySignMat.emissiveIntensity = 0.25;
-          bridgeWallMat.emissiveIntensity = 0;
           lampBulbMat.emissiveIntensity = 0.25;
           nightPointLights.forEach((pl) => {
             pl.intensity = 0;
@@ -3460,7 +3330,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           isAnimatingDrive = false;
           isCinemaFlyover = false;
           const offset = camera.position.clone().sub(controls.target);
-          const nextDist = THREE.MathUtils.clamp(offset.length() * factor, 32, 440);
+          const nextDist = THREE.MathUtils.clamp(offset.length() * factor, 8, 440);
           offset.setLength(nextDist);
           _camTargetPos.copy(controls.target).add(offset);
           _camTargetLook.copy(controls.target);
@@ -3498,6 +3368,10 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         },
         setGreenery: (visible) => {
           greeneryGroup.visible = visible;
+          if (!visible && !bareGroundTexture) {
+            bareGroundTexture = trackTex(makeCampusGround([], maxAniso, isSoftwareGl));
+          }
+          ground.material.map = visible ? groundTexture : bareGroundTexture!;
           requestRender();
         },
         setAtmosphere: (mode) => {
@@ -3545,6 +3419,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
 
       return () => {
         disposed = true;
+        delete container.dataset.exteriors;
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
         resizeObserver.disconnect();
@@ -3553,6 +3428,7 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
         renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
         renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
         controls.dispose();
+        scene.traverse(obj => { if (obj instanceof THREE.InstancedMesh) obj.dispose(); });
         for (const m of routeDynamicMeshes) m.geometry.dispose();
         for (const g of geometriesToDispose) g.dispose();
         for (const m of materialsToDispose) m.dispose();
@@ -3597,6 +3473,19 @@ export const HospitalScene3D = forwardRef<HospitalScene3DHandle, HospitalScene3D
           pickingOrigin ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
+        <div ref={labelsRef} hidden={!showLabels} className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {HOSPITAL_BLOCKS.filter(b => /^(A[126]|B[0-9]+|PKO|PKK|PKC1|PKC2|TH|KD|C14|ĐT)$/.test(b.id)).map(b => (
+            <button key={b.id} type="button" data-block={b.id} hidden
+              className="campus-pin" title={b.name} aria-label={b.name}
+              aria-pressed={selectedBlockId === b.id} onClick={() => onSelectBlock(b.id)}>
+              {b.code}
+            </button>
+          ))}
+          {fieldLandmarks.map(b => (
+            <button key={b.id} type="button" data-block={b.id} hidden className="campus-pin"
+              title={b.name} aria-label={b.name} onClick={() => onSelectView(b.view)}>{b.id}</button>
+          ))}
+        </div>
         {pickingOrigin && (
           <div
             role="status"

@@ -553,7 +553,7 @@ export function HospitalInfoModal({
                 {
                   name: 'Open-Meteo Weather, Air Quality & DEM (Bên thứ 4)',
                   detail: 'Nhiệt độ, độ ẩm, gió, US AQI, PM2.5 và UV hiển thị dưới dạng số liệu tham khảo. Cảnh 3D không mô phỏng thời tiết.',
-                  status: serviceStatus.openMeteo === 'live' ? 'Đang đồng bộ' : 'Chưa kết nối',
+                  status: serviceStatus.openMeteo === 'live' ? 'Đồng bộ trực tiếp' : 'Chưa kết nối',
                 },
                 {
                   name: 'Tiện ích người bệnh',

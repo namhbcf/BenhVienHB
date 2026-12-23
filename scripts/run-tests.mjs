@@ -21,6 +21,7 @@ const TEST_FILES = [
   'src/utils/patientJourney.test.ts',
   'src/utils/operatingHours.test.ts',
   'src/utils/campusRouting.geometry.test.ts',
+  'src/scene/fieldGeometry.test.ts',
   'src/data/contentIntegrity.test.ts',
   'src/server/app.test.ts',
 ];

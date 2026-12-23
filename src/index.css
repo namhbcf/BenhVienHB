@@ -615,3 +615,26 @@
 .hb-rise {
   animation: hb-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
+.campus-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  min-width: 33px;
+  padding: 3px 7px;
+  border: 1px solid #ffffffd9;
+  border-radius: 6px;
+  background: #103f3ced;
+  box-shadow: 0 2px 5px #12292140;
+  color: white;
+  font: 700 12px/17px system-ui, sans-serif;
+  cursor: pointer;
+}
+.campus-pin[data-block="B4"] { background: #a02a21; }
+.campus-pin[data-block^="PK"] { background: #264e78; }
+.campus-pin:hover, .campus-pin:focus-visible, .campus-pin[aria-pressed="true"] {
+  color: #112e2a;
+  background: #ffe3a0;
+  outline: 2px solid #164b44;
+}

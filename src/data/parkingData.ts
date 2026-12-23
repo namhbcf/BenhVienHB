@@ -178,11 +178,11 @@ export const PARKING_FACILITIES: ParkingFacility[] = [
     ),
     hasBarrier: false,
     hasAttendant: false,
-    layout: { axis: 'x', rows: 2, stallWidthM: 0.9 },
+    layout: { axis: 'z', rows: 2, stallWidthM: 0.9 },
     walkTargets: buildWalkTargets([
-      { blockId: 'B8', label: 'Nhà B8 · Khối Ngoại khoa & Phục hồi chức năng', meters: 30 },
-      { blockId: 'B12', label: 'Nhà B12 · Kiểm soát nhiễm khuẩn & Hành chính quản trị', meters: 50 },
-      { blockId: 'KD', label: 'Nhà Dược · Khoa Dược & Vật tư – Thiết bị Y tế', meters: 25 },
+      { blockId: 'B8', label: 'Nhà B8 · Khối Ngoại khoa', meters: 90 },
+      { blockId: 'B12', label: 'Nhà B12 · Kiểm soát nhiễm khuẩn & Hành chính quản trị', meters: 210 },
+      { blockId: 'KD', label: 'Nhà Dược · Khoa Dược & Vật tư – Thiết bị Y tế', meters: 70 },
     ]),
     note: PARKING_FEE_NOTE,
     gateNote:
@@ -203,7 +203,7 @@ export const PARKING_FACILITIES: ParkingFacility[] = [
     areaM2: areaOf('PKC2'),
     estimatedCapacity: 170,
     capacityNote: capacityNoteOf(
-      '≈170 chỗ xe máy — ước tính theo diện tích 540 m² (khoảng 3,2 m²/chỗ đã gồm lối đi), bố trí ước tính 2 dãy dọc trục Tây Nam (54 m), vạch chia khoảng 0,9 m.',
+      '≈170 chỗ xe máy — ước tính theo diện tích 540 m² (khoảng 3,2 m²/chỗ đã gồm lối đi), bố trí ước tính 2 dãy dọc trục Tây Nam (khoảng 72 m, ngoài dãy ô tô ven đường), vạch chia khoảng 0,9 m.',
     ),
     hasBarrier: false,
     hasAttendant: false,
@@ -228,11 +228,11 @@ export const PARKING_FACILITIES: ParkingFacility[] = [
     gateIn: 'gate1',
     gateOut: 'gate1',
     covered: true,
-    levels: 3,
+    levels: 1,
     areaM2: areaOf('PKO'),
-    estimatedCapacity: 50,
+    estimatedCapacity: 20,
     capacityNote: capacityNoteOf(
-      '≈40–60 chỗ ô tô — ước tính theo mô hình 3 tầng trên diện tích 608 m²/sàn (khoảng 30–32 m²/chỗ); estimatedCapacity = 50 là con số đại diện. Số tầng 3 và mái che lấy theo dữ liệu sơ đồ, chưa khảo sát thực địa; nếu thực tế chỉ là bãi ngang 608 m² thì ước tính khoảng 18–20 chỗ.',
+      'Khoảng 18–20 chỗ ô tô, ước tính từ diện tích 608 m² gồm hai dãy mái che và lối xe chạy. Chưa xác minh sức chứa thực tế.',
     ),
     hasBarrier: false,
     hasAttendant: false,
@@ -269,7 +269,7 @@ export const VEHICLE_GATE_GUIDES: VehicleGateGuide[] = [
     summary:
       'Vào Cổng số 1, gửi xe tại Nhà để xe ô tô (PKO) phía sau khu B5–B9 hoặc trả khách nhanh trước sảnh B3/A6 — theo sơ đồ bệnh viện, chưa có khảo sát thực địa.',
     detail: guideDetail(
-      'Ô tô khách vào Cổng số 1 (cổng chính, mặt tiền Đường Cù Chính Lan). Nếu chỉ đưa đón, trả khách nhanh trước sảnh Nhà B3 hoặc Nhà A6 rồi đi tiếp, không đỗ lâu. Nếu gửi xe, theo trục nội viện ra Nhà để xe ô tô PKO ở phía sau khu B5–B9 (trục ave4, z ≈ −68); đây là bãi ô tô chung cho khách và cán bộ theo dữ liệu sơ đồ. Lưu ý: sơ đồ khối ghi cổng ưu tiên của PKO là Cổng số 2, nhưng Cổng số 2 được mô tả là lối xe máy khách hàng; hướng dẫn này tạm theo phương án ô tô vào Cổng số 1 và cần khảo sát thực địa để xác nhận. Mức phí và hình thức gửi xe theo quy định hiện hành của bệnh viện — hỏi bảo vệ tại cổng hoặc gọi 0353.919.595.',
+      'Ô tô khách vào Cổng số 1 (cổng chính, mặt tiền Đường Cù Chính Lan). Nếu chỉ đưa đón, trả khách nhanh trước sảnh Nhà B3 hoặc Nhà A6 rồi đi tiếp, không đỗ lâu. Nếu gửi xe, theo trục nội viện ra Nhà để xe ô tô PKO ở phía sau khu B5–B9; đây là bãi ô tô chung cho khách và cán bộ theo dữ liệu sơ đồ. Lưu ý: sơ đồ khối ghi cổng ưu tiên của PKO là Cổng số 2, nhưng Cổng số 2 được mô tả là lối xe máy khách hàng; hướng dẫn này tạm theo phương án ô tô vào Cổng số 1 và cần khảo sát thực địa để xác nhận. Mức phí và hình thức gửi xe theo quy định hiện hành của bệnh viện — hỏi bảo vệ tại cổng hoặc gọi 0353.919.595.',
     ),
   },
   {
@@ -304,7 +304,7 @@ export const VEHICLE_GATE_GUIDES: VehicleGateGuide[] = [
     summary:
       'CBNV đi xe máy: Cổng số 1 → PKC1 (sau Nhà B8) hoặc Cổng số 2 → PKC2 (trục Tây Nam); gửi đúng bãi dành cho CBNV — theo sơ đồ bệnh viện, chưa có khảo sát thực địa.',
     detail: guideDetail(
-      'Cán bộ nhân viên đi xe máy gửi tại 2 bãi riêng: PKC1 — Nhà để xe máy CBNV sau Nhà B8 (cụm B8 – B12 – Khoa Dược), thuận tiện từ Cổng số 1; PKC2 — Nhà để xe máy CBNV dọc trục Tây Nam (Cổng số 2 – B6 – A1), thuận tiện từ Cổng số 2. Nên chọn cổng gần khu làm việc: khu B8/B12/KD dùng Cổng số 1 → PKC1; khu A1/B6/B13 dùng Cổng số 2 → PKC2. Chưa xác minh điều kiện xác nhận CBNV khi vào bãi; hỏi bảo vệ tại cổng. Mức phí và hình thức gửi xe theo quy định hiện hành của bệnh viện — hỏi bảo vệ tại cổng hoặc gọi 0353.919.595.',
+      'Cán bộ nhân viên đi xe máy gửi tại 2 bãi riêng: PKC1 — Nhà để xe máy CBNV sau Nhà B8 (cụm B8 – B18 – Khoa Dược), thuận tiện từ Cổng số 1; PKC2 — Nhà để xe máy CBNV dọc trục Tây Nam (Cổng số 2 – B6 – A1), thuận tiện từ Cổng số 2. Nên chọn cổng gần khu làm việc: khu B8/B18/KD dùng Cổng số 1 → PKC1; khu A1/B6/B13 dùng Cổng số 2 → PKC2. Chưa xác minh điều kiện xác nhận CBNV khi vào bãi; hỏi bảo vệ tại cổng. Mức phí và hình thức gửi xe theo quy định hiện hành của bệnh viện — hỏi bảo vệ tại cổng hoặc gọi 0353.919.595.',
     ),
   },
   {
@@ -315,7 +315,7 @@ export const VEHICLE_GATE_GUIDES: VehicleGateGuide[] = [
     summary:
       'Đi Cổng vành đai từ Đường Trần Hưng Đạo vào Đường vành đai phía sau tới Nhà Đại Thể (ĐT) và khu kỹ thuật — theo sơ đồ bệnh viện, chưa có khảo sát thực địa.',
     detail: guideDetail(
-      'Xe tang lễ và xe hậu cần/kỹ thuật đi theo Cổng vành đai (gate_rear) từ Đường Trần Hưng Đạo vào Đường vành đai phía sau. Từ đầu vào vành đai tới Nhà Đại Thể (ĐT) khoảng 105 m theo ước tính trên sơ đồ; khu kỹ thuật (trạm bơm, khí ga – oxy, trạm điện, xử lý nước thải, xử lý chất thải y tế) nằm dọc tuyến này. Không đi qua Cổng số 1 hoặc Cổng số 2. Vị trí đỗ xe tang lễ và quy trình điều tiết tại cổng chưa được khảo sát thực địa.',
+      'Xe tang lễ và xe hậu cần/kỹ thuật đi theo Cổng vành đai từ Đường Trần Hưng Đạo vào Đường vành đai phía sau. Từ đầu vào vành đai tới Nhà Đại Thể (ĐT) khoảng 105 m theo ước tính trên sơ đồ; khu kỹ thuật (trạm bơm, khí ga – oxy, trạm điện, xử lý nước thải, xử lý chất thải y tế) nằm dọc tuyến này. Không đi qua Cổng số 1 hoặc Cổng số 2. Vị trí đỗ xe tang lễ và quy trình điều tiết tại cổng chưa được khảo sát thực địa.',
     ),
   },
 ];

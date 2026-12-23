@@ -1,3 +1,4 @@
+import { fieldFootprints } from '../data/fieldFootprints';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -130,7 +131,13 @@ function segmentHitsAnyBlock(
   blocks: readonly HospitalBlock[],
 ): HospitalBlock | null {
   for (const block of blocks) {
-    const overlap = segmentRectOverlap(from.x, from.z, to.x, to.z, blockRect(block));
+    const a = -(block.angleDeg ?? 0) * Math.PI / 180;
+    const local = (p: LocalPoint) => ({
+      x: block.x + (p.x - block.x) * Math.cos(a) - (p.z - block.z) * Math.sin(a),
+      z: block.z + (p.x - block.x) * Math.sin(a) + (p.z - block.z) * Math.cos(a),
+    });
+    const p = local(from), q = local(to);
+    const overlap = segmentRectOverlap(p.x, p.z, q.x, q.z, blockRect(block));
     // Bỏ qua va chạm chỉ ở đúng một điểm (tiếp xúc góc), chỉ tính khi đoạn thực sự đi vào nhà.
     if (overlap && overlap[1] - overlap[0] > 0.001) return block;
   }
@@ -757,5 +764,37 @@ test('toàn bộ 33 khối vẫn liên thông từ Cổng số 1, Cổng số 2 
       assert.equal(path[0].id, gate.streetNodeId);
       assert.equal(path[path.length - 1].id, block.dropOff.nodeId);
     }
+  }
+});
+
+
+test('tim đường tránh các cạnh giật cấp trong bản dựng Blender', () => {
+  const nodes = new Map(ROAD_NODES.map(n => [n.id,n]));
+  const cross = (ax: number, az: number, bx: number, bz: number) => ax*bz - az*bx;
+  const hits: string[] = [];
+  for (const [u,v] of INTERNAL_EDGES) {
+    const a = nodes.get(u)!, b = nodes.get(v)!;
+    for (const [code, points] of Object.entries(fieldFootprints)) {
+      points!.forEach(([x,z],i) => {
+        const [x2,z2] = points![(i+1) % points!.length];
+        const dx = b.x-a.x, dz = b.z-a.z;
+        const d = cross(dx,dz,x2-x,z2-z);
+        if (Math.abs(d) < 1e-8) return;
+        const t = cross(x-a.x,z-a.z,x2-x,z2-z)/d;
+        const r = cross(x-a.x,z-a.z,dx,dz)/d;
+        if (t >= 0 && t <= 1 && r >= 0 && r <= 1) hits.push(code+' '+u+'–'+v);
+      });
+    }
+  }
+  assert.deepEqual(hits, []);
+});
+
+test('tuyến quanh hòn non bộ không cắt qua bể bán kính 6 m', () => {
+  const nodes = new Map(ROAD_NODES.map(n => [n.id,n]));
+  for (const [u,v] of INTERNAL_EDGES) {
+    const a = nodes.get(u)!, b = nodes.get(v)!;
+    const dx = b.x-a.x, dz = b.z-a.z;
+    const t = Math.max(0, Math.min(1, ((-5-a.x)*dx + (80-a.z)*dz)/(dx*dx+dz*dz)));
+    assert.ok(Math.hypot(a.x+t*dx+5,a.z+t*dz-80) > 7, u+' '+v);
   }
 });

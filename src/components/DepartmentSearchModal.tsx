@@ -106,7 +106,7 @@ export function DepartmentSearchModal({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Tìm khoa phòng hoặc khối nhà"
-                placeholder="Gõ tên khoa hoặc mã tòa nhà (không cần dấu: tim mach, rang ham mat, B8...)"
+                placeholder="Gõ tên khoa hoặc mã tòa (vd: tim mach, MRI, B8...)"
                 className="hb-input min-h-12 py-3 pl-11 pr-3 text-[15px] leading-snug sm:text-base"
               />
             </div>

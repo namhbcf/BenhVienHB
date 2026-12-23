@@ -94,7 +94,7 @@ export const PATIENT_CHECKUP_STEPS: CheckupStep[] = [
     step: 3,
     title: 'Thực hiện cận lâm sàng (theo chỉ định)',
     detail:
-      'Thực hiện các kỹ thuật cận lâm sàng theo chỉ định của bác sĩ: chụp X-quang, CT, siêu âm, xét nghiệm tại Nhà B3 hoặc chụp MRI tại Nhà B16. Thanh toán theo hướng dẫn tại quầy thu viện phí.',
+      'Thực hiện các kỹ thuật cận lâm sàng theo chỉ định của bác sĩ: chụp X-quang, CT, siêu âm, xét nghiệm tại Nhà B3 hoặc chụp MRI tại Nhà B15. Thanh toán theo hướng dẫn tại quầy thu viện phí.',
     blockId: 'B3',
     blockLabel: 'Nhà B3 · CĐHA & XN',
   },
@@ -114,7 +114,7 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
     title: 'Toàn cảnh khuôn viên 3,9 ha bên bờ Sông Đà',
     subtitle: 'Điểm dừng 1/6 · Tổng quan 1948–2026',
     description:
-      'Bệnh viện Đa khoa Hòa Bình tọa lạc ngay mặt tiền Đường Cù Chính Lan, cách Cầu Hữu Nghị khoảng 450 m theo tuyến qua Đảo tam giác, quy hoạch đồng bộ 33 khối nhà và 7 cầu nối trên cao.',
+      'Bệnh viện Đa khoa Hòa Bình tọa lạc ngay mặt tiền Đường Cù Chính Lan, cách Cầu Hữu Nghị khoảng 450 m theo tuyến qua Đảo tam giác, quy hoạch đồng bộ 33 khối nhà và 8 lối nối giữa các tòa.',
     cameraPreset: 'overview',
     highlightFact: '935 giường thực kê · 45 khoa phòng · Hạng I',
   },
@@ -136,7 +136,7 @@ export const GUIDED_3D_TOUR_STOPS: GuidedTourStop[] = [
       'Tòa nhà 4 tầng nằm ngay chính diện Hòn non bộ: Tầng 1 là Chẩn đoán hình ảnh (CĐHA) và khu Nội soi tiêu hóa – Thăm dò chức năng; Tầng 2 gồm Hóa sinh, Vi sinh, Huyết học; Tầng 3 là Hồi sức tích cực 1 và Hồi sức tích cực 2 (ICU 1–2); Tầng 4 là Khoa Phẫu thuật Gây mê hồi sức.',
     cameraPreset: 'cluster_b3_b8_b6',
     blockId: 'B3',
-    highlightFact: 'Kết nối cầu trên cao hình chữ T sang B8, B6, B4 & A1',
+    highlightFact: 'Hành lang tầng trệt sang B8, B6, B4 và A5',
   },
   {
     id: 'tour-b8',

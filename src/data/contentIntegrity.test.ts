@@ -426,7 +426,7 @@ test('PATIENT_CHECKUP_STEPS: 4 bước đúng khối, bỏ thanh toán QR/kiosk,
   assert.doesNotMatch(PATIENT_CHECKUP_STEPS[2].title, /Thanh toán|QR/i);
   assert.match(PATIENT_CHECKUP_STEPS[2].detail, /quầy thu viện phí/);
   assert.match(PATIENT_CHECKUP_STEPS[2].detail, /B3/);
-  assert.match(PATIENT_CHECKUP_STEPS[2].detail, /B16/);
+  assert.match(PATIENT_CHECKUP_STEPS[2].detail, /B15/);
 
   // Bước 2: A6 (khám theo yêu cầu) chỉ là lựa chọn, không bắt buộc với mọi người bệnh.
   assert.match(PATIENT_CHECKUP_STEPS[1].detail, /Nếu khám theo yêu cầu/);
